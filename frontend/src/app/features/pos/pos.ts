@@ -12,9 +12,9 @@ interface SaleResult { id: number; number: string; subtotal: number; discount: n
   imports: [FormsModule, DecimalPipe],
   template: `
     <div class="pos">
-      <section class="card panel">
+      <section class="ds-sec">
         <h1>نقطة البيع</h1>
-        @if (error()) { <p class="error">{{ error() }}</p> }
+        @if (error()) { <p class="ds-error">{{ error() }}</p> }
         @if (last()) {
           <div class="receipt">
             <div><strong>تم البيع</strong> · {{ last()!.number }}</div>
@@ -23,19 +23,19 @@ interface SaleResult { id: number; number: string; subtotal: number; discount: n
         }
         <form class="scan" (ngSubmit)="scan()">
           <input [(ngModel)]="barcode" name="barcode" placeholder="امسح الباركود ثم Enter" aria-label="باركود" autofocus>
-          <button class="btn btn-primary" type="submit" [disabled]="busy()">إضافة</button>
+          <button class="ds-btn ds-primary" type="submit" [disabled]="busy()">إضافة</button>
         </form>
 
-        <table>
+        <table class="ds-table">
           <thead><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th><th></th></tr></thead>
           <tbody>
             @for (l of cart(); track l.productId) {
               <tr>
-                <td>{{ l.name }}<span class="muted num"> · {{ l.sku }}</span></td>
-                <td><input class="qty num" type="number" step="0.001" [ngModel]="l.quantity" (ngModelChange)="setQty(l.productId, $event)" [name]="'q' + l.productId"></td>
-                <td class="num">{{ l.unitPrice | number: '1.2-2' }}</td>
-                <td class="num">{{ lineTotal(l) | number: '1.2-2' }}</td>
-                <td><button class="btn" type="button" (click)="remove(l.productId)" aria-label="حذف">✕</button></td>
+                <td data-label="الصنف">{{ l.name }}<span class="muted num"> · {{ l.sku }}</span></td>
+                <td data-label="الكمية"><input class="qty num" type="number" step="0.001" [ngModel]="l.quantity" (ngModelChange)="setQty(l.productId, $event)" [name]="'q' + l.productId"></td>
+                <td data-label="السعر" class="num">{{ l.unitPrice | number: '1.2-2' }}</td>
+                <td data-label="الإجمالي" class="num">{{ lineTotal(l) | number: '1.2-2' }}</td>
+                <td data-label=""><button class="ds-btn ds-secondary" type="button" (click)="remove(l.productId)" aria-label="حذف">✕</button></td>
               </tr>
             } @empty {
               <tr><td colspan="5" class="muted">السلة فارغة. امسح صنفاً للبدء.</td></tr>
@@ -44,7 +44,7 @@ interface SaleResult { id: number; number: string; subtotal: number; discount: n
         </table>
       </section>
 
-      <aside class="card panel totals">
+      <aside class="ds-card totals">
         <div class="row"><span>المجموع</span><span class="num">{{ subtotal() | number: '1.2-2' }}</span></div>
         <div class="row"><label for="inv">خصم الفاتورة</label><input id="inv" class="num" type="number" step="0.01" [(ngModel)]="invoiceDiscount" name="inv"></div>
         <div class="row big"><span>الإجمالي</span><span class="num">{{ total() | number: '1.2-2' }}</span></div>
@@ -59,28 +59,12 @@ interface SaleResult { id: number; number: string; subtotal: number; discount: n
         } @else {
           <div class="row"><label for="cust">العميل</label><input id="cust" class="num" type="number" [(ngModel)]="customerId" name="cust" placeholder="رقم العميل"></div>
         }
-        <button class="btn btn-primary wide" type="button" [disabled]="busy() || cart().length === 0 || !canPay()" (click)="checkout()">إتمام البيع</button>
-        <button class="btn wide" type="button" (click)="clear()" [disabled]="cart().length === 0">إفراغ السلة</button>
+        <button class="ds-btn ds-primary wide" type="button" [disabled]="busy() || cart().length === 0 || !canPay()" (click)="checkout()">إتمام البيع</button>
+        <button class="ds-btn ds-secondary wide" type="button" (click)="clear()" [disabled]="cart().length === 0">إفراغ السلة</button>
         <p class="muted small">الأسعار من بطاقة الصنف. تعديل الكمية مسموح، والسعر ثابت هنا لحماية البيع.</p>
       </aside>
     </div>
-  `,
-  styles: [`
-    .pos { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(260px, .9fr); gap: 1rem; align-items: start; }
-    .panel { padding: 1.25rem; }
-    h1 { margin: 0 0 1rem; font-size: 1.3rem; }
-    .scan { display: flex; gap: .5rem; margin-bottom: 1rem; }
-    .scan input { flex: 1; font-size: 1.05rem; }
-    .qty { width: 90px; }
-    .receipt { background: var(--brand-soft); border-radius: var(--radius-sm); padding: .6rem .8rem; margin-bottom: 1rem; display: grid; gap: .25rem; }
-    .totals { display: grid; gap: .6rem; position: sticky; top: 1rem; }
-    .row { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
-    .row.big { font-size: 1.25rem; font-weight: 700; border-top: 1px solid var(--border); padding-top: .6rem; }
-    .row input, .row select { max-width: 130px; }
-    .wide { width: 100%; }
-    .small { font-size: .8rem; margin: 0; }
-    @media (max-width: 860px) { .pos { grid-template-columns: 1fr; } .totals { position: static; } }
-  `]
+  `
 })
 export class PosPage {
   private api = inject(Api);

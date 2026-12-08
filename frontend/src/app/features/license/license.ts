@@ -9,26 +9,26 @@ interface CeilingInfo { allowed: string[]; catalogue: { key: string; area: strin
   selector: 'app-licence',
   imports: [FormsModule],
   template: `
-    <section class="card panel">
+    <section class="ds-sec">
       <h1>الترخيص</h1>
       <p class="muted">شاشة المزوّد: عدد المقاعد، وحدود الصلاحيات التي يجوز للمالك منحها، وإنشاء حساب المالك.</p>
-      @if (error()) { <p class="error">{{ error() }}</p> }
+      @if (error()) { <p class="ds-error">{{ error() }}</p> }
       @if (licence(); as l) {
         <div class="row">
           <div class="tile"><span class="label">المقاعد</span><strong class="num">{{ l.seats }}</strong></div>
           <div class="tile"><span class="label">المستخدمون النشطون</span><strong class="num">{{ l.activeUsers }}</strong></div>
         </div>
         <form class="inline" (ngSubmit)="saveSeats()">
-          <div class="field"><label for="seats">عدد المقاعد</label><input id="seats" type="number" min="1" [(ngModel)]="seats" name="seats"></div>
-          <button class="btn btn-primary" type="submit">حفظ المقاعد</button>
+          <div class="ds-field"><label for="seats">عدد المقاعد</label><input id="seats" type="number" min="1" [(ngModel)]="seats" name="seats"></div>
+          <button class="ds-btn ds-primary" type="submit">حفظ المقاعد</button>
         </form>
       }
       <h2>إنشاء حساب المالك</h2>
       <form class="inline" (ngSubmit)="createOwner()">
-        <div class="field"><label for="on">الاسم</label><input id="on" [(ngModel)]="ownerName" name="on"></div>
-        <div class="field"><label for="ou">اسم المستخدم</label><input id="ou" [(ngModel)]="ownerUser" name="ou"></div>
-        <div class="field"><label for="op">كلمة المرور</label><input id="op" type="password" [(ngModel)]="ownerPass" name="op"></div>
-        <button class="btn btn-primary" type="submit" [disabled]="!ownerUser || ownerPass.length < 8">إنشاء</button>
+        <div class="ds-field"><label for="on">الاسم</label><input id="on" [(ngModel)]="ownerName" name="on"></div>
+        <div class="ds-field"><label for="ou">اسم المستخدم</label><input id="ou" [(ngModel)]="ownerUser" name="ou"></div>
+        <div class="ds-field"><label for="op">كلمة المرور</label><input id="op" type="password" [(ngModel)]="ownerPass" name="op"></div>
+        <button class="ds-btn ds-primary" type="submit" [disabled]="!ownerUser || ownerPass.length < 8">إنشاء</button>
       </form>
       <h2>حدود الصلاحيات</h2>
       <p class="muted">ما لا يُعلَّم هنا لا يستطيع المالك منحه لأي مستخدم.</p>
@@ -37,21 +37,9 @@ interface CeilingInfo { allowed: string[]; catalogue: { key: string; area: strin
           <label class="check"><input type="checkbox" [checked]="p.allowed" (change)="toggle(p.key)" [attr.aria-label]="p.labelAr"> {{ p.labelAr }}</label>
         }
       </div>
-      <button class="btn btn-primary" type="button" (click)="saveCeiling()">حفظ الحدود</button>
+      <button class="ds-btn ds-primary" type="button" (click)="saveCeiling()">حفظ الحدود</button>
     </section>
-  `,
-  styles: [`
-    .panel { padding: 1.5rem; }
-    h1 { margin: 0 0 .25rem; font-size: 1.3rem; }
-    h2 { margin: 1.5rem 0 .5rem; font-size: 1.05rem; }
-    .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .75rem; margin: 1rem 0; }
-    .tile { background: var(--surface-2); border-radius: var(--radius-sm); padding: .8rem 1rem; display: flex; flex-direction: column; gap: .25rem; }
-    .label { font-size: .8rem; color: var(--text-muted); font-weight: 600; }
-    .inline { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: .75rem; align-items: end; }
-    .inline .field { margin: 0; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .35rem; margin: .5rem 0 1rem; }
-    .check { display: flex; align-items: center; gap: .45rem; font-size: .9rem; }
-  `]
+  `
 })
 export class LicencePage {
   private api = inject(Api);

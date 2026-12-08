@@ -13,33 +13,33 @@ const UNITS = [['piece', 'قطعة'], ['kg', 'كيلو'], ['gram', 'جرام'], 
   selector: 'app-products',
   imports: [FormsModule, DecimalPipe],
   template: `
-    <section class="card panel">
-      <header>
+    <section class="ds-sec">
+      <header class="page-head">
         <h1>المنتجات</h1>
         <span class="muted num">{{ data()?.total ?? 0 }} منتج</span>
       </header>
-      @if (error()) { <p class="error">{{ error() }}</p> }
+      @if (error()) { <p class="ds-error">{{ error() }}</p> }
       @if (notice()) { <p class="notice">{{ notice() }}</p> }
 
       <form class="search" (ngSubmit)="search()">
         <input [(ngModel)]="q" name="q" placeholder="ابحث بالاسم أو الرمز…" aria-label="بحث">
-        <button class="btn" type="submit">بحث</button>
+        <button class="ds-btn ds-secondary" type="submit">بحث</button>
       </form>
 
-      <table>
+      <table class="ds-table">
         <thead><tr><th>الرمز</th><th>الاسم</th><th>الوحدة</th><th>سعر البيع</th><th>التكلفة</th><th>باركود</th></tr></thead>
         <tbody>
           @for (p of data()?.rows ?? []; track p.id) {
             <tr>
-              <td class="num">{{ p.sku }}</td>
-              <td>{{ p.name }}</td>
-              <td>{{ unitLabel(p.unit) }}{{ p.isWeighed ? ' (ميزان)' : '' }}</td>
-              <td class="num">{{ p.basePrice | number: '1.2-2' }}</td>
-              <td class="num">{{ p.cost | number: '1.2-2' }}</td>
-              <td>
+              <td data-label="الرمز" class="num">{{ p.sku }}</td>
+              <td data-label="الاسم">{{ p.name }}</td>
+              <td data-label="الوحدة">{{ unitLabel(p.unit) }}{{ p.isWeighed ? ' (ميزان)' : '' }}</td>
+              <td data-label="سعر البيع" class="num">{{ p.basePrice | number: '1.2-2' }}</td>
+              <td data-label="التكلفة" class="num">{{ p.cost | number: '1.2-2' }}</td>
+              <td data-label="باركود">
                 <div class="inline">
                   <input [(ngModel)]="barcodeFor[p.id]" [name]="'bc' + p.id" placeholder="امسح الباركود" aria-label="باركود">
-                  <button class="btn" type="button" (click)="addBarcode(p.id)">إضافة</button>
+                  <button class="ds-btn ds-secondary" type="button" (click)="addBarcode(p.id)">إضافة</button>
                 </div>
               </td>
             </tr>
@@ -51,48 +51,34 @@ const UNITS = [['piece', 'قطعة'], ['kg', 'كيلو'], ['gram', 'جرام'], 
 
       @if ((data()?.total ?? 0) > (data()?.size ?? 50)) {
         <div class="pager">
-          <button class="btn" type="button" [disabled]="page() <= 1" (click)="go(page() - 1)">السابق</button>
+          <button class="ds-btn ds-secondary" type="button" [disabled]="page() <= 1" (click)="go(page() - 1)">السابق</button>
           <span class="num">صفحة {{ page() }}</span>
-          <button class="btn" type="button" (click)="go(page() + 1)">التالي</button>
+          <button class="ds-btn ds-secondary" type="button" (click)="go(page() + 1)">التالي</button>
         </div>
       }
 
       <h2>إضافة منتج</h2>
-      <form class="form" (ngSubmit)="create()">
-        <div class="field"><label for="sku">الرمز</label><input id="sku" [(ngModel)]="sku" name="sku" required></div>
-        <div class="field"><label for="nm">الاسم</label><input id="nm" [(ngModel)]="name" name="nm" required></div>
-        <div class="field"><label for="ct">القسم</label>
+      <form class="ds-card ds-fields" (ngSubmit)="create()">
+        <div class="ds-field"><label for="sku">الرمز</label><input id="sku" [(ngModel)]="sku" name="sku" required></div>
+        <div class="ds-field"><label for="nm">الاسم</label><input id="nm" [(ngModel)]="name" name="nm" required></div>
+        <div class="ds-field"><label for="ct">القسم</label>
           <select id="ct" [(ngModel)]="categoryId" name="ct">
             <option [ngValue]="null">بدون قسم</option>
             @for (c of categories(); track c.id) { <option [ngValue]="c.id">{{ c.name }}</option> }
           </select>
         </div>
-        <div class="field"><label for="un">الوحدة</label>
+        <div class="ds-field"><label for="un">الوحدة</label>
           <select id="un" [(ngModel)]="unit" name="un">
             @for (u of units; track u[0]) { <option [value]="u[0]">{{ u[1] }}</option> }
           </select>
         </div>
-        <div class="field"><label for="pr">سعر البيع</label><input id="pr" type="number" step="0.01" [(ngModel)]="basePrice" name="pr"></div>
-        <div class="field"><label for="cs">التكلفة</label><input id="cs" type="number" step="0.01" [(ngModel)]="cost" name="cs"></div>
+        <div class="ds-field"><label for="pr">سعر البيع</label><input id="pr" type="number" step="0.01" [(ngModel)]="basePrice" name="pr"></div>
+        <div class="ds-field"><label for="cs">التكلفة</label><input id="cs" type="number" step="0.01" [(ngModel)]="cost" name="cs"></div>
         <div class="field check"><label><input type="checkbox" [(ngModel)]="isWeighed" name="wg"> منتج ميزان</label></div>
-        <button class="btn btn-primary" type="submit" [disabled]="busy() || !sku || !name">إضافة</button>
+        <button class="ds-btn ds-primary" type="submit" [disabled]="busy() || !sku || !name">إضافة</button>
       </form>
     </section>
-  `,
-  styles: [`
-    .panel { padding: 1.5rem; }
-    header { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
-    h1 { margin: 0; font-size: 1.3rem; }
-    h2 { margin: 1.5rem 0 .75rem; font-size: 1.05rem; }
-    .search { display: flex; gap: .5rem; margin: 1rem 0; }
-    .search input { flex: 1; }
-    .form { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: .75rem; align-items: end; }
-    .form .field { margin: 0; }
-    .inline { display: flex; gap: .35rem; }
-    .inline input { min-width: 130px; }
-    .pager { display: flex; gap: .75rem; align-items: center; margin-top: .75rem; }
-    .check { align-self: center; }
-  `]
+  `
 })
 export class ProductsPage {
   private api = inject(Api);

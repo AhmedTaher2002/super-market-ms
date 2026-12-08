@@ -12,9 +12,9 @@ interface LowStock { threshold: number; low: { productId: number; sku: string; n
   selector: 'app-reports',
   imports: [FormsModule, DecimalPipe],
   template: `
-    <section class="card panel">
-      <header><h1>التقارير</h1></header>
-      @if (error()) { <p class="error">{{ error() }}</p> }
+    <section class="ds-sec">
+      <header class="page-head"><h1>التقارير</h1></header>
+      @if (error()) { <p class="ds-error">{{ error() }}</p> }
       <div class="grid">
         <div class="tile"><span class="muted">إجمالي المبيعات</span><strong class="num">{{ summary()?.total | number: '1.2-2' }}</strong></div>
         <div class="tile"><span class="muted">عدد الفواتير</span><strong class="num">{{ summary()?.count ?? 0 }}</strong></div>
@@ -25,21 +25,21 @@ interface LowStock { threshold: number; low: { productId: number; sku: string; n
       </div>
 
       <h2>الأكثر مبيعاً</h2>
-      <table>
+      <table class="ds-table">
         <thead><tr><th>الصنف</th><th>الكمية</th><th>الإيراد</th></tr></thead>
         <tbody>
           @for (t of top(); track t.productId) {
-            <tr><td>{{ t.name }} <span class="muted num">· {{ t.sku }}</span></td><td class="num">{{ t.quantity }}</td><td class="num">{{ t.revenue | number: '1.2-2' }}</td></tr>
+            <tr><td data-label="الصنف">{{ t.name }} <span class="muted num">· {{ t.sku }}</span></td><td data-label="الكمية" class="num">{{ t.quantity }}</td><td data-label="الإيراد" class="num">{{ t.revenue | number: '1.2-2' }}</td></tr>
           } @empty { <tr><td colspan="3" class="muted">لا مبيعات في هذه الفترة.</td></tr> }
         </tbody>
       </table>
 
       <h2>نواقص المخزون</h2>
-      <table>
+      <table class="ds-table">
         <thead><tr><th>الصنف</th><th>المتاح</th></tr></thead>
         <tbody>
           @for (l of low()?.low ?? []; track l.productId) {
-            <tr><td>{{ l.name }} <span class="muted num">· {{ l.sku }}</span></td><td class="num">{{ l.quantity }}</td></tr>
+            <tr><td data-label="الصنف">{{ l.name }} <span class="muted num">· {{ l.sku }}</span></td><td data-label="المتاح" class="num">{{ l.quantity }}</td></tr>
           } @empty { <tr><td colspan="2" class="muted">لا نواقص.</td></tr> }
         </tbody>
       </table>
@@ -47,16 +47,7 @@ interface LowStock { threshold: number; low: { productId: number; sku: string; n
         <p class="muted small">أصناف مسجّلة ولم تُستلم بعد: {{ (low()?.neverStocked ?? []).length }}</p>
       }
     </section>
-  `,
-  styles: [`
-    .panel { padding: 1.5rem; }
-    h1 { margin: 0; font-size: 1.3rem; }
-    h2 { margin: 1.5rem 0 .75rem; font-size: 1.05rem; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .75rem; margin-top: 1rem; }
-    .tile { display: grid; gap: .25rem; padding: .75rem; border: 1px solid var(--border); border-radius: var(--radius-sm); }
-    .tile strong { font-size: 1.15rem; }
-    .small { font-size: .8rem; }
-  `]
+  `
 })
 export class ReportsPage {
   private api = inject(Api);

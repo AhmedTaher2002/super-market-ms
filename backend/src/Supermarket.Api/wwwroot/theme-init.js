@@ -1,0 +1,1 @@
+try{var t=localStorage.getItem("themeMode");if(!t||t==="auto"){t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}document.documentElement.dataset.theme=t;document.documentElement.dataset.palette=localStorage.getItem("palette")||"green"}catch(e){document.documentElement.dataset.theme="light";document.documentElement.dataset.palette="green"}

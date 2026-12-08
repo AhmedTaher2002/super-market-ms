@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" role="img" aria-label="Supermarket">
+  <rect width="48" height="48" rx="12" fill="#0f5f4e"/>
+  <path d="M11 16h4l3.2 14.2a3 3 0 0 0 2.9 2.3h10.7a3 3 0 0 0 2.9-2.2L38 20H16.6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="22" cy="37" r="2.1" fill="#fff"/><circle cx="32" cy="37" r="2.1" fill="#fff"/>
+</svg>

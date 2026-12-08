@@ -1,0 +1,84 @@
+/* Design system. One vocabulary for every screen: buttons, fields, switches, checks, badges, table rows, cards, states. */
+.ds-sec{margin:0 0 30px}
+.ds-sec h2{font-size:1.1rem;margin:0 0 4px}
+.ds-note{color:var(--mut);font-size:.86rem;line-height:1.6;margin:0 0 14px;max-width:74ch}
+.ds-row{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start}
+.ds-cell{display:grid;gap:6px;justify-items:start}
+.ds-cap{font-size:.72rem;color:var(--mut);letter-spacing:.04em;text-transform:uppercase}
+.ds-why{font-size:.82rem;color:var(--mut)}
+.ds-btn{font:inherit;font-size:.94rem;font-weight:600;border-radius:11px;padding:10px 18px;border:1px solid transparent;cursor:pointer;transition:background .15s,border-color .15s,transform .08s,box-shadow .15s;white-space:nowrap}
+.ds-btn:active:not(:disabled){transform:scale(.98)}
+.ds-btn.ds-primary{background:var(--grad);color:#fff;box-shadow:0 4px 14px #0f5f4e40}
+.ds-btn.ds-primary:hover:not(:disabled){background:linear-gradient(135deg,#16866e,#0b4a3c)}
+.ds-btn.ds-secondary{background:var(--card);color:var(--ink);border-color:var(--field-border);box-shadow:0 1px 2px #0f172a0a}
+.ds-btn.ds-secondary:hover:not(:disabled){border-color:var(--field-border-hover);background:color-mix(in srgb,var(--pri) 5%,var(--card))}
+.ds-btn.ds-danger{background:transparent;color:#be3446;border-color:rgb(190 52 70 / .4)}
+.ds-btn.ds-danger:hover:not(:disabled){background:rgb(190 52 70 / .09)}
+[data-theme=dark] .ds-btn.ds-danger{color:#fda29b;border-color:rgb(253 162 155 / .4)}
+[data-theme=dark] .ds-btn.ds-danger:hover:not(:disabled){background:rgb(253 162 155 / .12)}
+.ds-btn.ds-ghost{background:none;border-color:transparent;color:var(--pri);padding-inline:4px}
+.ds-btn:disabled{background:var(--field-bg)!important;color:var(--mut)!important;border:1px dashed var(--field-border)!important;box-shadow:none!important;cursor:not-allowed}
+.ds-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 18px;margin:0 0 18px}
+.ds-field{display:grid;gap:6px;min-width:0}
+.ds-label{font-size:.88rem;font-weight:600;color:var(--ink)}
+.ds-req{color:var(--err);font-weight:700}
+.ds-input{font:inherit;font-size:.95rem;padding:11px 13px;border:1px solid var(--field-border);border-radius:11px;background:var(--field-bg);color:var(--ink);width:100%;min-width:0}
+.ds-input:focus{outline:none;border-color:var(--pri);box-shadow:0 0 0 3px var(--ring)}
+.ds-hint{font-size:.79rem;color:var(--mut)}
+.ds-errmsg{font-size:.79rem;color:var(--err);font-weight:600}
+.ds-field-bad .ds-input{border-color:var(--err)}
+.ds-switches{display:grid;gap:14px;max-width:560px}
+.ds-switch-row{display:flex;gap:12px;align-items:flex-start;cursor:pointer}
+.ds-switch{position:relative;flex:0 0 auto;display:inline-block;width:46px;height:26px}
+.ds-switch input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;width:100%;height:100%}
+.ds-track{position:absolute;inset:0;border-radius:999px;background:var(--field-bg);border:1px solid var(--field-border-hover);transition:background .16s,border-color .16s}
+.ds-knob{position:absolute;top:2px;inset-inline-start:2px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0f172a45;transition:transform .16s}
+.ds-switch input:checked+.ds-track{background:var(--pri);border-color:var(--pri)}
+.ds-switch input:checked+.ds-track .ds-knob{transform:translateX(20px)}
+[dir=rtl] .ds-switch input:checked+.ds-track .ds-knob{transform:translateX(-20px)}
+.ds-switch input:focus-visible+.ds-track{box-shadow:0 0 0 3px var(--ring)}
+.ds-switch-text{display:grid;gap:2px;font-size:.9rem}
+.ds-switch-text strong{font-weight:600;color:var(--ink)}
+.ds-switch-text small{color:var(--mut);font-size:.8rem}
+.ds-off{opacity:.65}
+.ds-off .ds-track{background:var(--th-bg)}
+.ds-checks{display:grid;gap:12px;max-width:560px}
+.ds-check{display:flex;gap:10px;align-items:flex-start;cursor:pointer;font-size:.9rem}
+.ds-check input{width:18px;height:18px;margin:1px 0 0;accent-color:var(--pri);flex:0 0 auto}
+.ds-check span{display:grid;gap:2px}
+.ds-check small{color:var(--mut);font-size:.8rem}
+.ds-table-wrap{overflow-x:auto}
+.ds-table{width:100%;border-collapse:separate;border-spacing:0;background:var(--card);border:1px solid var(--card-border);border-radius:16px;overflow:hidden;box-shadow:var(--shadow)}
+.ds-table th{padding:12px 16px;text-align:start;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);background:var(--th-bg);border-bottom:2px solid color-mix(in srgb,var(--gold) 50%,var(--card-border))}
+.ds-table td{padding:12px 16px;text-align:start;border-bottom:1px solid var(--row-border);color:var(--ink)}
+.ds-table tr:last-child td{border-bottom:0}
+.ds-actions-head,.ds-actions{text-align:end!important;white-space:nowrap}
+.ds-actions .ds-btn{margin-inline-start:8px}
+.ds-card{background:var(--card);border:1px solid var(--card-border);border-radius:var(--r);box-shadow:var(--shadow);padding:22px}
+.ds-card-title{font-size:1rem;margin:0 0 16px}
+.ds-card-options{display:grid;gap:14px;padding:16px 0 0;border-top:1px solid var(--row-border)}
+.ds-card-actions{display:flex;justify-content:flex-start;gap:10px;margin-top:18px}
+.ds-states{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.ds-empty{display:grid;gap:6px;justify-items:center;text-align:center;padding:26px 16px;border:1.5px dashed var(--field-border);border-radius:14px;background:var(--empty-bg)}
+.ds-empty strong{color:var(--ink)}
+.ds-empty span{color:var(--mut);font-size:.86rem}
+.ds-error{background:color-mix(in srgb,var(--err) 8%,var(--card));border:1px solid color-mix(in srgb,var(--err) 30%,transparent);color:var(--err);font-weight:600;padding:14px 16px;border-radius:14px}
+.ds-loading{display:grid;gap:10px}
+.ds-skel{display:block;height:14px;border-radius:8px;background:linear-gradient(90deg,var(--skel-a),var(--skel-b),var(--skel-a));background-size:200% 100%;animation:ds-shine 1.2s linear infinite}
+.ds-skel-short{width:55%}
+@keyframes ds-shine{from{background-position:200% 0}to{background-position:-200% 0}}
+@media(max-width:1000px){.ds-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.ds-fields{grid-template-columns:1fr}.ds-row{gap:14px}.ds-card{padding:18px}}
+
+/* A row action never leaves the row. Below 700px the table stacks: each row is a card, every cell keeps its column label, and the actions get their own full-width bar with every button still there. */
+@media(max-width:700px){
+  .ds-table{display:block;border:0;background:transparent;box-shadow:none;border-radius:0;overflow:visible}
+  .ds-table thead{display:none}
+  .ds-table tbody{display:block}
+  .ds-table tr{display:block;background:var(--card);border:1px solid var(--card-border);border-radius:14px;box-shadow:var(--shadow);margin:0 0 12px;overflow:hidden}
+  .ds-table td{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 14px;border-bottom:1px solid var(--row-border);text-align:start!important;white-space:normal!important}
+  .ds-table td::before{content:attr(data-label);color:var(--mut);font-size:.78rem;font-weight:600;flex:0 0 auto}
+  .ds-table td.ds-actions{display:flex;gap:8px;justify-content:stretch;border-bottom:0;background:var(--th-bg);padding:10px 12px}
+  .ds-table td.ds-actions::before{content:none}
+  .ds-table td.ds-actions .ds-btn{flex:1 1 0;margin:0;text-align:center}
+}

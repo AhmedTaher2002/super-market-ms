@@ -19,3 +19,6 @@ deploy/**/out/
 *.db
 *.db-shm
 *.db-wal
+
+# Local run output
+src/Supermarket.Api/wwwroot/

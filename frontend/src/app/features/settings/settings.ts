@@ -11,31 +11,25 @@ interface BusinessSetting {
   selector: 'app-settings',
   imports: [FormsModule],
   template: `
-    <section class="card panel">
+    <section class="ds-sec">
       <h1>إعدادات المنشأة</h1>
-      @if (error()) { <p class="error">{{ error() }}</p> }
+      @if (error()) { <p class="ds-error">{{ error() }}</p> }
       @if (model(); as m) {
         <form (ngSubmit)="save()">
-          <div class="field"><label for="ln">الاسم القانوني</label><input id="ln" [(ngModel)]="m.legalName" name="ln"></div>
-          <div class="field"><label for="tn">الاسم التجاري</label><input id="tn" [(ngModel)]="m.tradeName" name="tn"></div>
-          <div class="field"><label for="cu">العملة</label><input id="cu" [(ngModel)]="m.currency" name="cu"></div>
-          <div class="field"><label for="tx">نسبة الضريبة الافتراضية %</label><input id="tx" type="number" step="0.01" [(ngModel)]="m.defaultTaxRate" name="tx"></div>
+          <div class="ds-field"><label for="ln">الاسم القانوني</label><input id="ln" [(ngModel)]="m.legalName" name="ln"></div>
+          <div class="ds-field"><label for="tn">الاسم التجاري</label><input id="tn" [(ngModel)]="m.tradeName" name="tn"></div>
+          <div class="ds-field"><label for="cu">العملة</label><input id="cu" [(ngModel)]="m.currency" name="cu"></div>
+          <div class="ds-field"><label for="tx">نسبة الضريبة الافتراضية %</label><input id="tx" type="number" step="0.01" [(ngModel)]="m.defaultTaxRate" name="tx"></div>
           <label class="check"><input type="checkbox" [(ngModel)]="m.allowNegativeStock" name="neg"> السماح بالرصيد السالب</label>
           <label class="check"><input type="checkbox" [(ngModel)]="m.shadowModeEnabled" name="sh"> تشغيل البيع الاحتياطي (shadow mode)</label>
-          <div class="field"><label for="lg">اللغة الافتراضية</label>
+          <div class="ds-field"><label for="lg">اللغة الافتراضية</label>
             <select id="lg" [(ngModel)]="m.defaultLanguage" name="lg"><option value="ar">العربية</option><option value="en">English</option></select>
           </div>
-          <button class="btn btn-primary" type="submit">حفظ</button>
+          <button class="ds-btn ds-primary" type="submit">حفظ</button>
         </form>
       }
     </section>
-  `,
-  styles: [`
-    .panel { padding: 1.5rem; max-width: 620px; }
-    h1 { margin: 0 0 1rem; font-size: 1.3rem; }
-    .check { display: flex; align-items: center; gap: .5rem; margin: .35rem 0 .9rem; font-size: .925rem; }
-    button { margin-top: .5rem; }
-  `]
+  `
 })
 export class SettingsPage {
   private api = inject(Api);

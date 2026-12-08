@@ -18,28 +18,28 @@ const STATUS: Record<string, string> = {
   selector: 'app-purchasing',
   imports: [FormsModule, DecimalPipe, SlicePipe],
   template: `
-    <section class="card panel">
-      <header>
+    <section class="ds-sec">
+      <header class="page-head">
         <h1>المشتريات والاستلام</h1>
         <div class="tabs">
-          <button class="btn" [class.btn-primary]="tab() === 'orders'" type="button" (click)="tab.set('orders')">أوامر الشراء</button>
-          <button class="btn" [class.btn-primary]="tab() === 'receipts'" type="button" (click)="tab.set('receipts')">أذون الاستلام</button>
+          <button class="ds-btn ds-secondary" [class.btn-primary]="tab() === 'orders'" type="button" (click)="tab.set('orders')">أوامر الشراء</button>
+          <button class="ds-btn ds-secondary" [class.btn-primary]="tab() === 'receipts'" type="button" (click)="tab.set('receipts')">أذون الاستلام</button>
         </div>
       </header>
-      @if (error()) { <p class="error">{{ error() }}</p> }
+      @if (error()) { <p class="ds-error">{{ error() }}</p> }
       @if (notice()) { <p class="notice">{{ notice() }}</p> }
 
       @if (tab() === 'orders') {
-        <table>
+        <table class="ds-table">
           <thead><tr><th>الرقم</th><th>المورد</th><th>الحالة</th><th>البنود</th><th></th></tr></thead>
           <tbody>
             @for (o of orders(); track o.id) {
               <tr>
-                <td class="num">{{ o.number }}</td>
-                <td>{{ supplierName(o.supplierId) }}</td>
-                <td><span class="badge" [class.badge-ok]="o.status === 'Received'">{{ statusLabel(o.status) }}</span></td>
-                <td class="num">{{ o.lineCount }}</td>
-                <td><button class="btn" type="button" (click)="open(o.id)">استلام</button></td>
+                <td data-label="الرقم" class="num">{{ o.number }}</td>
+                <td data-label="المورد">{{ supplierName(o.supplierId) }}</td>
+                <td data-label="الحالة"><span class="badge" [class.badge-ok]="o.status === 'Received'">{{ statusLabel(o.status) }}</span></td>
+                <td data-label="البنود" class="num">{{ o.lineCount }}</td>
+                <td data-label=""><button class="ds-btn ds-secondary" type="button" (click)="open(o.id)">استلام</button></td>
               </tr>
             } @empty { <tr><td colspan="5" class="muted">لا توجد أوامر شراء بعد.</td></tr> }
           </tbody>
@@ -47,94 +47,83 @@ const STATUS: Record<string, string> = {
 
         @if (selected(); as order) {
           <h2>استلام على {{ order.number }}</h2>
-          <table>
+          <table class="ds-table">
             <thead><tr><th>الصنف</th><th>المطلوب</th><th>المستلم</th><th>كمية الاستلام</th><th>سعر الوحدة</th></tr></thead>
             <tbody>
               @for (l of order.lines; track l.id) {
                 <tr>
-                  <td>{{ productName(l.productId) }}</td>
-                  <td class="num">{{ l.quantity }}</td>
-                  <td class="num">{{ l.receivedQuantity }}</td>
-                  <td><input class="num qty" type="number" step="0.001" [(ngModel)]="receiveQty[l.productId]" [name]="'rq' + l.id" placeholder="0"></td>
-                  <td><input class="num qty" type="number" step="0.01" [(ngModel)]="receiveCost[l.productId]" [name]="'rc' + l.id"></td>
+                  <td data-label="الصنف">{{ productName(l.productId) }}</td>
+                  <td data-label="المطلوب" class="num">{{ l.quantity }}</td>
+                  <td data-label="المستلم" class="num">{{ l.receivedQuantity }}</td>
+                  <td data-label="كمية الاستلام"><input class="num qty" type="number" step="0.001" [(ngModel)]="receiveQty[l.productId]" [name]="'rq' + l.id" placeholder="0"></td>
+                  <td data-label="سعر الوحدة"><input class="num qty" type="number" step="0.01" [(ngModel)]="receiveCost[l.productId]" [name]="'rc' + l.id"></td>
                 </tr>
               }
             </tbody>
           </table>
           <div class="actions">
-            <button class="btn btn-primary" type="button" [disabled]="busy()" (click)="receive()">تسجيل الاستلام</button>
-            <button class="btn" type="button" (click)="selected.set(null)">إلغاء</button>
+            <button class="ds-btn ds-primary" type="button" [disabled]="busy()" (click)="receive()">تسجيل الاستلام</button>
+            <button class="ds-btn ds-secondary" type="button" (click)="selected.set(null)">إلغاء</button>
           </div>
         }
 
         <h2>أمر شراء جديد</h2>
         <div class="form">
-          <div class="field"><label for="sup">المورد</label>
+          <div class="ds-field"><label for="sup">المورد</label>
             <select id="sup" [(ngModel)]="newSupplierId" name="sup">
               <option [ngValue]="null">اختر مورداً</option>
               @for (s of suppliers(); track s.id) { <option [ngValue]="s.id">{{ s.name }}</option> }
             </select>
           </div>
-          <div class="field"><label for="prd">الصنف</label>
+          <div class="ds-field"><label for="prd">الصنف</label>
             <select id="prd" [(ngModel)]="newProductId" name="prd">
               <option [ngValue]="null">اختر صنفاً</option>
               @for (p of products(); track p.id) { <option [ngValue]="p.id">{{ p.name }} · {{ p.sku }}</option> }
             </select>
           </div>
-          <div class="field"><label for="qty">الكمية</label><input id="qty" class="num" type="number" step="0.001" [(ngModel)]="newQty" name="qty"></div>
-          <div class="field"><label for="cost">سعر الوحدة</label><input id="cost" class="num" type="number" step="0.01" [(ngModel)]="newCost" name="cost"></div>
-          <button class="btn" type="button" (click)="addLine()" [disabled]="!newProductId || newQty <= 0">إضافة بند</button>
+          <div class="ds-field"><label for="qty">الكمية</label><input id="qty" class="num" type="number" step="0.001" [(ngModel)]="newQty" name="qty"></div>
+          <div class="ds-field"><label for="cost">سعر الوحدة</label><input id="cost" class="num" type="number" step="0.01" [(ngModel)]="newCost" name="cost"></div>
+          <button class="ds-btn ds-secondary" type="button" (click)="addLine()" [disabled]="!newProductId || newQty <= 0">إضافة بند</button>
         </div>
 
         @if (draftLines().length) {
-          <table>
+          <table class="ds-table">
             <thead><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th><th></th></tr></thead>
             <tbody>
               @for (l of draftLines(); track l.productId) {
                 <tr>
-                  <td>{{ productName(l.productId) }}</td>
-                  <td class="num">{{ l.quantity }}</td>
-                  <td class="num">{{ l.unitCost | number: '1.2-2' }}</td>
-                  <td class="num">{{ l.quantity * l.unitCost | number: '1.2-2' }}</td>
-                  <td><button class="btn" type="button" (click)="removeLine(l.productId)">✕</button></td>
+                  <td data-label="الصنف">{{ productName(l.productId) }}</td>
+                  <td data-label="الكمية" class="num">{{ l.quantity }}</td>
+                  <td data-label="السعر" class="num">{{ l.unitCost | number: '1.2-2' }}</td>
+                  <td data-label="الإجمالي" class="num">{{ l.quantity * l.unitCost | number: '1.2-2' }}</td>
+                  <td data-label=""><button class="ds-btn ds-secondary" type="button" (click)="removeLine(l.productId)">✕</button></td>
                 </tr>
               }
             </tbody>
           </table>
           <div class="actions">
             <strong class="num">الإجمالي {{ draftTotal() | number: '1.2-2' }}</strong>
-            <button class="btn btn-primary" type="button" [disabled]="busy() || !newSupplierId" (click)="createOrder()">حفظ أمر الشراء</button>
+            <button class="ds-btn ds-primary" type="button" [disabled]="busy() || !newSupplierId" (click)="createOrder()">حفظ أمر الشراء</button>
           </div>
         }
       } @else {
-        <table>
+        <table class="ds-table">
           <thead><tr><th>الرقم</th><th>المورد</th><th>أمر الشراء</th><th>البنود</th><th>التاريخ</th></tr></thead>
           <tbody>
             @for (r of receipts(); track r.id) {
               <tr>
-                <td class="num">{{ r.number }}</td>
-                <td>{{ supplierName(r.supplierId) }}</td>
-                <td class="num">{{ r.purchaseOrderId ?? '—' }}</td>
-                <td class="num">{{ r.lineCount }}</td>
-                <td class="num">{{ r.receivedAt | slice: 0:10 }}</td>
+                <td data-label="الرقم" class="num">{{ r.number }}</td>
+                <td data-label="المورد">{{ supplierName(r.supplierId) }}</td>
+                <td data-label="أمر الشراء" class="num">{{ r.purchaseOrderId ?? '—' }}</td>
+                <td data-label="البنود" class="num">{{ r.lineCount }}</td>
+                <td data-label="التاريخ" class="num">{{ r.receivedAt | slice: 0:10 }}</td>
               </tr>
             } @empty { <tr><td colspan="5" class="muted">لا توجد أذون استلام بعد.</td></tr> }
           </tbody>
         </table>
       }
     </section>
-  `,
-  styles: [`
-    .panel { padding: 1.5rem; }
-    header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
-    h1 { margin: 0; font-size: 1.3rem; }
-    h2 { margin: 1.5rem 0 .75rem; font-size: 1.05rem; }
-    .tabs { display: flex; gap: .4rem; }
-    .form { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: .75rem; align-items: end; }
-    .form .field { margin: 0; }
-    .qty { width: 100px; }
-    .actions { display: flex; gap: .75rem; align-items: center; margin-top: .75rem; flex-wrap: wrap; }
-  `]
+  `
 })
 export class PurchasingPage {
   private api = inject(Api);

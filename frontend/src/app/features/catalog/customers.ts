@@ -8,40 +8,30 @@ interface CustomerRow { id: number; name: string; phone?: string | null; creditL
   selector: 'app-customers',
   imports: [FormsModule],
   template: `
-    <section class="card panel">
-      <header><h1>العملاء</h1><span class="muted num">{{ rows().length }}</span></header>
-      @if (error()) { <p class="error">{{ error() }}</p> }
+    <section class="ds-sec">
+      <header class="page-head"><h1>العملاء</h1><span class="muted num">{{ rows().length }}</span></header>
+      @if (error()) { <p class="ds-error">{{ error() }}</p> }
       <form class="search" (ngSubmit)="load()">
         <input [(ngModel)]="q" name="q" placeholder="ابحث باسم العميل…" aria-label="بحث">
-        <button class="btn" type="submit">بحث</button>
+        <button class="ds-btn ds-secondary" type="submit">بحث</button>
       </form>
-      <table>
+      <table class="ds-table">
         <thead><tr><th>العميل</th><th>الهاتف</th><th>حد الائتمان</th></tr></thead>
         <tbody>
           @for (c of rows(); track c.id) {
-            <tr><td>{{ c.name }}</td><td class="num">{{ c.phone || '—' }}</td><td class="num">{{ c.creditLimit }}</td></tr>
+            <tr><td data-label="العميل">{{ c.name }}</td><td data-label="الهاتف" class="num">{{ c.phone || '—' }}</td><td data-label="حد الائتمان" class="num">{{ c.creditLimit }}</td></tr>
           } @empty { <tr><td colspan="3" class="muted">لا يوجد عملاء بعد.</td></tr> }
         </tbody>
       </table>
       <h2>إضافة عميل</h2>
-      <form class="form" (ngSubmit)="create()">
-        <div class="field"><label for="cn">اسم العميل</label><input id="cn" [(ngModel)]="name" name="cn" required></div>
-        <div class="field"><label for="ph">الهاتف</label><input id="ph" [(ngModel)]="phone" name="ph" inputmode="tel"></div>
-        <div class="field"><label for="cl">حد الائتمان</label><input id="cl" type="number" step="0.01" [(ngModel)]="creditLimit" name="cl"></div>
-        <button class="btn btn-primary" type="submit" [disabled]="busy() || !name">إضافة</button>
+      <form class="ds-card ds-fields" (ngSubmit)="create()">
+        <div class="ds-field"><label for="cn">اسم العميل</label><input id="cn" [(ngModel)]="name" name="cn" required></div>
+        <div class="ds-field"><label for="ph">الهاتف</label><input id="ph" [(ngModel)]="phone" name="ph" inputmode="tel"></div>
+        <div class="ds-field"><label for="cl">حد الائتمان</label><input id="cl" type="number" step="0.01" [(ngModel)]="creditLimit" name="cl"></div>
+        <button class="ds-btn ds-primary" type="submit" [disabled]="busy() || !name">إضافة</button>
       </form>
     </section>
-  `,
-  styles: [`
-    .panel { padding: 1.5rem; }
-    header { display: flex; align-items: baseline; justify-content: space-between; }
-    h1 { margin: 0; font-size: 1.3rem; }
-    h2 { margin: 1.5rem 0 .75rem; font-size: 1.05rem; }
-    .search { display: flex; gap: .5rem; margin: 1rem 0; }
-    .search input { flex: 1; }
-    .form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .75rem; align-items: end; }
-    .form .field { margin: 0; }
-  `]
+  `
 })
 export class CustomersPage {
   private api = inject(Api);

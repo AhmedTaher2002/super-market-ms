@@ -8,44 +8,34 @@ interface CategoryRow { id: number; name: string; parentId?: number | null; isAc
   selector: 'app-categories',
   imports: [FormsModule],
   template: `
-    <section class="card panel">
-      <header><h1>الأقسام</h1><span class="muted num">{{ rows().length }}</span></header>
-      @if (error()) { <p class="error">{{ error() }}</p> }
+    <section class="ds-sec">
+      <header class="page-head"><h1>الأقسام</h1><span class="muted num">{{ rows().length }}</span></header>
+      @if (error()) { <p class="ds-error">{{ error() }}</p> }
       <form class="search" (ngSubmit)="load()">
         <input [(ngModel)]="q" name="q" placeholder="ابحث في الأقسام…" aria-label="بحث">
-        <button class="btn" type="submit">بحث</button>
+        <button class="ds-btn ds-secondary" type="submit">بحث</button>
       </form>
-      <table>
+      <table class="ds-table">
         <thead><tr><th>القسم</th><th>القسم الأب</th><th>الحالة</th></tr></thead>
         <tbody>
           @for (c of rows(); track c.id) {
-            <tr><td>{{ c.name }}</td><td>{{ parentName(c) }}</td><td>{{ c.isActive ? 'نشط' : 'موقوف' }}</td></tr>
+            <tr><td data-label="القسم">{{ c.name }}</td><td data-label="القسم الأب">{{ parentName(c) }}</td><td data-label="الحالة">{{ c.isActive ? 'نشط' : 'موقوف' }}</td></tr>
           } @empty { <tr><td colspan="3" class="muted">لا توجد أقسام بعد.</td></tr> }
         </tbody>
       </table>
       <h2>إضافة قسم</h2>
-      <form class="form" (ngSubmit)="create()">
-        <div class="field"><label for="cn">اسم القسم</label><input id="cn" [(ngModel)]="name" name="cn" required></div>
-        <div class="field"><label for="cp">القسم الأب</label>
+      <form class="ds-card ds-fields" (ngSubmit)="create()">
+        <div class="ds-field"><label for="cn">اسم القسم</label><input id="cn" [(ngModel)]="name" name="cn" required></div>
+        <div class="ds-field"><label for="cp">القسم الأب</label>
           <select id="cp" [(ngModel)]="parentId" name="cp">
             <option [ngValue]="null">بدون</option>
             @for (c of rows(); track c.id) { <option [ngValue]="c.id">{{ c.name }}</option> }
           </select>
         </div>
-        <button class="btn btn-primary" type="submit" [disabled]="busy() || !name">إضافة</button>
+        <button class="ds-btn ds-primary" type="submit" [disabled]="busy() || !name">إضافة</button>
       </form>
     </section>
-  `,
-  styles: [`
-    .panel { padding: 1.5rem; }
-    header { display: flex; align-items: baseline; justify-content: space-between; }
-    h1 { margin: 0; font-size: 1.3rem; }
-    h2 { margin: 1.5rem 0 .75rem; font-size: 1.05rem; }
-    .search { display: flex; gap: .5rem; margin: 1rem 0; }
-    .search input { flex: 1; }
-    .form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .75rem; align-items: end; }
-    .form .field { margin: 0; }
-  `]
+  `
 })
 export class CategoriesPage {
   private api = inject(Api);
