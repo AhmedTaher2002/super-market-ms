@@ -662,3 +662,8 @@ h2{font-size:1.05rem;margin:24px 0 10px}
 .auth-pane form.card .ds-field{margin:0}
 .auth-submit{width:100%;margin-top:6px}
 .auth-pane form.card .ds-hint{display:block;margin-top:2px}
+
+/* Setup states: one card, one action. The checking and finished states never show a form. */
+.auth-submit{display:flex;align-items:center;justify-content:center;text-decoration:none}
+.setup-note{text-align:center;margin:0;line-height:1.7}
+.login-card .ds-loading{display:grid;gap:10px;margin:6px 0 4px}
