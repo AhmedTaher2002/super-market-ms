@@ -15,6 +15,10 @@ import { ThemeService } from '../../core/theme.service';
         </div>
         <nav class="nav">
           <a routerLink="/" [routerLinkActiveOptions]="{ exact: true }" routerLinkActive="active">الرئيسية</a>
+          <a routerLink="/catalog/products" routerLinkActive="active">المنتجات</a>
+          <a routerLink="/catalog/categories" routerLinkActive="active">الأقسام</a>
+          <a routerLink="/catalog/suppliers" routerLinkActive="active">الموردون</a>
+          <a routerLink="/catalog/customers" routerLinkActive="active">العملاء</a>
           @if (canUsers()) { <a routerLink="/admin/users" routerLinkActive="active">المستخدمون</a> }
           @if (auth.isSuperAdmin()) { <a routerLink="/admin/licence" routerLinkActive="active">الترخيص</a> }
           @if (canSettings()) { <a routerLink="/settings" routerLinkActive="active">الإعدادات</a> }

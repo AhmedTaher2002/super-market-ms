@@ -11,6 +11,10 @@ export const routes: Routes = [
       { path: '', loadComponent: () => import('./features/dashboard/dashboard').then((m) => m.DashboardPage) },
       { path: 'admin/users', canActivate: [roleGuard(['SuperAdmin', 'Owner', 'Administrator'])], loadComponent: () => import('./features/users/users').then((m) => m.UsersPage) },
       { path: 'admin/licence', canActivate: [roleGuard(['SuperAdmin'])], loadComponent: () => import('./features/license/license').then((m) => m.LicencePage) },
+      { path: 'catalog/products', loadComponent: () => import('./features/catalog/products').then((m) => m.ProductsPage) },
+      { path: 'catalog/categories', loadComponent: () => import('./features/catalog/categories').then((m) => m.CategoriesPage) },
+      { path: 'catalog/suppliers', loadComponent: () => import('./features/catalog/suppliers').then((m) => m.SuppliersPage) },
+      { path: 'catalog/customers', loadComponent: () => import('./features/catalog/customers').then((m) => m.CustomersPage) },
       { path: 'settings', canActivate: [roleGuard(['SuperAdmin', 'Owner'])], loadComponent: () => import('./features/settings/settings').then((m) => m.SettingsPage) },
       { path: 'setup', loadComponent: () => import('./features/login/setup').then((m) => m.SetupPage) }
     ]
