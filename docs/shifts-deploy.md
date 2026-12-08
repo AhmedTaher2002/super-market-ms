@@ -9,9 +9,11 @@ rolled back whole, and the database was verified afterwards to be untouched (no 
 Migration `20261208102046_TillsAndShifts`, generated for SQL Server with `dotnet ef migrations script`:
 
 ```sql
-BEGIN TRANSACTION;
+﻿BEGIN TRANSACTION;
 ALTER TABLE [Sales] ADD [ShiftId] int NULL;
+
 ALTER TABLE [Sales] ADD [TillId] int NULL;
+
 CREATE TABLE [Tills] (
     [Id] int NOT NULL IDENTITY,
     [Code] nvarchar(450) NOT NULL,
@@ -22,6 +24,7 @@ CREATE TABLE [Tills] (
     [CreatedBy] nvarchar(max) NULL,
     CONSTRAINT [PK_Tills] PRIMARY KEY ([Id])
 );
+
 CREATE TABLE [Shifts] (
     [Id] int NOT NULL IDENTITY,
     [TillId] int NOT NULL,
@@ -38,18 +41,29 @@ CREATE TABLE [Shifts] (
     [Status] nvarchar(450) NOT NULL,
     CONSTRAINT [PK_Shifts] PRIMARY KEY ([Id])
 );
+
 CREATE INDEX [IX_Shifts_OpenedAtUnix] ON [Shifts] ([OpenedAtUnix]);
+
 CREATE INDEX [IX_Shifts_TillId_Status] ON [Shifts] ([TillId], [Status]);
+
 CREATE UNIQUE INDEX [IX_Tills_Code] ON [Tills] ([Code]);
+
 CREATE INDEX [IX_Tills_IsActive] ON [Tills] ([IsActive]);
+
+ALTER TABLE [Tills] ADD CONSTRAINT [FK_Tills_Warehouses_WarehouseId] FOREIGN KEY ([WarehouseId]) REFERENCES [Warehouses] ([Id]) ON DELETE NO ACTION;
+
+ALTER TABLE [Shifts] ADD CONSTRAINT [FK_Shifts_Tills_TillId] FOREIGN KEY ([TillId]) REFERENCES [Tills] ([Id]) ON DELETE NO ACTION;
+
 INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
 VALUES (N'20261208102046_TillsAndShifts', N'10.0.15');
+
 COMMIT;
+GO
 ```
 
-It adds no foreign keys: `Tills.WarehouseId` and `Shifts.TillId` are plain columns, because the model has no
-navigation properties for them. That is deliberate for now (a till may point at no warehouse), but a later migration
-should add `Shifts.TillId -> Tills.Id` at least.
+Two foreign keys come with it, both `ON DELETE NO ACTION`: `Shifts.TillId -> Tills.Id` (a till with shifts cannot be
+deleted) and `Tills.WarehouseId -> Warehouses.Id` (nullable: a till may be pinned to no warehouse, but a warehouse a
+till points at cannot be deleted).
 
 The widest index key here is `[TillId], [Status]` = 4 + 900 bytes, well inside the 1,700-byte limit on this server
 (SQL Server 2025 Express, 17.0.5065.9).

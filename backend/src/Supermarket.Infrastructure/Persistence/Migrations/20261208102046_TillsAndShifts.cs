@@ -85,11 +85,29 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                 name: "IX_Tills_IsActive",
                 table: "Tills",
                 column: "IsActive");
+
+            migrationBuilder.AddForeignKey(
+                name: "FK_Tills_Warehouses_WarehouseId",
+                table: "Tills",
+                column: "WarehouseId",
+                principalTable: "Warehouses",
+                principalColumn: "Id",
+                onDelete: ReferentialAction.Restrict);
+
+            migrationBuilder.AddForeignKey(
+                name: "FK_Shifts_Tills_TillId",
+                table: "Shifts",
+                column: "TillId",
+                principalTable: "Tills",
+                principalColumn: "Id",
+                onDelete: ReferentialAction.Restrict);
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.DropForeignKey(name: "FK_Shifts_Tills_TillId", table: "Shifts");
+            migrationBuilder.DropForeignKey(name: "FK_Tills_Warehouses_WarehouseId", table: "Tills");
             migrationBuilder.DropTable(name: "Shifts");
             migrationBuilder.DropTable(name: "Tills");
             migrationBuilder.DropColumn(name: "ShiftId", table: "Sales");

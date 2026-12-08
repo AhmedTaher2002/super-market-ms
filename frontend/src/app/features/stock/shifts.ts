@@ -41,7 +41,7 @@ interface ShiftRow {
               <td data-label="المستودع">{{ t.warehouseName || 'الافتراضي' }}</td>
               <td data-label="الوردية الحالية" class="shift-cell">
                 @if (t.openShift; as s) {
-                  <div>{{ s.openedBy }}</div>
+                  <div class="shift-user" dir="ltr" [title]="s.openedBy">{{ s.openedBy }}</div>
                   <div class="muted small">فتحها في <span class="shift-time" dir="ltr">{{ s.openedAt | date:'dd/MM HH:mm' }}</span></div>
                   <div class="muted small hide-sm">افتتاحي <span class="num">{{ s.openingFloat | number:'1.2-2' }}</span></div>
                   <div class="muted small hide-sm">مبيعات <span class="num">{{ s.cashSales | number:'1.2-2' }}</span></div>

@@ -169,6 +169,9 @@ public class SupermarketDb(DbContextOptions<SupermarketDb> options) : DbContext(
         {
             e.HasIndex(x => x.Code).IsUnique();
             e.HasIndex(x => x.IsActive);
+            // A till may be pinned to the warehouse it usually takes stock from, and a warehouse that a till points at
+            // cannot be deleted out from under it.
+            e.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
         });
         b.Entity<Shift>(e =>
         {
@@ -178,6 +181,8 @@ public class SupermarketDb(DbContextOptions<SupermarketDb> options) : DbContext(
             e.Property(x => x.Difference).HasPrecision(18, 4);
             e.HasIndex(x => new { x.TillId, x.Status });
             e.HasIndex(x => x.OpenedAtUnix);
+            // A shift belongs to a till; the till cannot be removed while shifts hang off it.
+            e.HasOne<Till>().WithMany().HasForeignKey(x => x.TillId).OnDelete(DeleteBehavior.Restrict);
         });
         base.OnModelCreating(b);
     }

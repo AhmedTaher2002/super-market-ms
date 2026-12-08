@@ -698,8 +698,9 @@ h2{font-size:1.05rem;margin:24px 0 10px}
 .shift-actions .ds-btn { flex: 0 0 auto; }
 .shift-time { white-space: nowrap; unicode-bidi: embed; }
 .shift-cell .num { white-space: nowrap; }
+.shift-user { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; text-align: start; }
 .shift-cell { overflow-wrap: anywhere; }
-.shift-cell div { white-space: normal; }
+.shift-cell div:not(.shift-user) { white-space: normal; }
 @media (max-width: 640px) {
   .shift-actions .ds-btn { flex: 1 1 100%; }
 }

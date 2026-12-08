@@ -1119,6 +1119,8 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("IsActive");
 
+                    b.HasIndex("WarehouseId");
+
                     b.ToTable("Tills");
                 });
 
@@ -1283,6 +1285,15 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Supermarket.Domain.Entities.Shift", b =>
+                {
+                    b.HasOne("Supermarket.Domain.Entities.Till", null)
+                        .WithMany()
+                        .HasForeignKey("TillId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Supermarket.Domain.Entities.StockTransferLine", b =>
                 {
                     b.HasOne("Supermarket.Domain.Entities.StockTransfer", null)
@@ -1290,6 +1301,14 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TransferId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Supermarket.Domain.Entities.Till", b =>
+                {
+                    b.HasOne("Supermarket.Domain.Entities.Warehouse", null)
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Supermarket.Domain.Entities.GoodsReceipt", b =>
