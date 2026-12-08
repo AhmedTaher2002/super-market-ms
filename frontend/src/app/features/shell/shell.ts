@@ -16,6 +16,7 @@ import { ThemeService } from '../../core/theme.service';
         <nav class="nav">
           <a routerLink="/" [routerLinkActiveOptions]="{ exact: true }" routerLinkActive="active">الرئيسية</a>
           <a routerLink="/pos" routerLinkActive="active">نقطة البيع</a>
+          <a routerLink="/purchasing" routerLinkActive="active">المشتريات</a>
           <a routerLink="/catalog/products" routerLinkActive="active">المنتجات</a>
           <a routerLink="/catalog/categories" routerLinkActive="active">الأقسام</a>
           <a routerLink="/catalog/suppliers" routerLinkActive="active">الموردون</a>

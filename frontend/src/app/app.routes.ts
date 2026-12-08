@@ -11,6 +11,7 @@ export const routes: Routes = [
       { path: '', loadComponent: () => import('./features/dashboard/dashboard').then((m) => m.DashboardPage) },
       { path: 'admin/users', canActivate: [roleGuard(['SuperAdmin', 'Owner', 'Administrator'])], loadComponent: () => import('./features/users/users').then((m) => m.UsersPage) },
       { path: 'admin/licence', canActivate: [roleGuard(['SuperAdmin'])], loadComponent: () => import('./features/license/license').then((m) => m.LicencePage) },
+      { path: 'purchasing', loadComponent: () => import('./features/purchasing/purchasing').then((m) => m.PurchasingPage) },
       { path: 'pos', loadComponent: () => import('./features/pos/pos').then((m) => m.PosPage) },
       { path: 'reports', loadComponent: () => import('./features/reports/reports').then((m) => m.ReportsPage) },
       { path: 'catalog/products', loadComponent: () => import('./features/catalog/products').then((m) => m.ProductsPage) },
