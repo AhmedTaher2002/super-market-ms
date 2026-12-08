@@ -667,3 +667,9 @@ h2{font-size:1.05rem;margin:24px 0 10px}
 .auth-submit{display:flex;align-items:center;justify-content:center;text-decoration:none}
 .setup-note{text-align:center;margin:0;line-height:1.7}
 .login-card .ds-loading{display:grid;gap:10px;margin:6px 0 4px}
+
+/* One row on a phone: the search action sits inside the field instead of taking a row of its own. */
+.search-inline{position:relative;display:block;margin:14px 0 18px}
+.search-inline input{width:100%;padding-inline-end:54px}
+.search-inline .go{position:absolute;inset-inline-end:6px;top:50%;transform:translateY(-50%);width:40px;height:40px;display:grid;place-items:center;border:0;border-radius:10px;background:transparent;color:var(--ink,#1f2937);cursor:pointer}
+.search-inline .go:hover{background:rgba(15,95,78,.08)}

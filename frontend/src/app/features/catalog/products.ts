@@ -27,9 +27,9 @@ const UNITS = [['piece', 'قطعة'], ['kg', 'كيلو'], ['gram', 'جرام'], 
       @if (error()) { <p class="ds-error">{{ error() }}</p> }
       @if (notice()) { <p class="notice">{{ notice() }}</p> }
 
-      <form class="search" (ngSubmit)="search()">
+      <form class="search-inline" (ngSubmit)="search()">
         <input [(ngModel)]="q" name="q" placeholder="ابحث بالاسم أو الرمز…" aria-label="بحث">
-        <button class="ds-btn ds-secondary" type="submit">بحث</button>
+        <button class="go" type="submit" aria-label="بحث"><i class="fa-solid fa-magnifying-glass"></i></button>
       </form>
 
       <table class="ds-table">
