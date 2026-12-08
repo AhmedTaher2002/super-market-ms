@@ -83,7 +83,12 @@ app.MapGet("/health/live", () => Results.Ok(new { status = "live", at = DateTime
 app.MapGet("/health/ready", async (SupermarketDb db) =>
 {
     var ok = await db.Database.CanConnectAsync();
-    return ok ? Results.Ok(new { status = "ready" }) : Results.StatusCode(503);
+    if (!ok) return Results.StatusCode(503);
+    // The deploy has to be able to answer "is the schema current?" without opening the database panel, because
+    // this host does not run migrations on boot. Pending is the list of migrations the database has not seen yet.
+    var pending = (await db.Database.GetPendingMigrationsAsync()).ToList();
+    var applied = (await db.Database.GetAppliedMigrationsAsync()).Count();
+    return Results.Ok(new { status = pending.Count == 0 ? "ready" : "schema-behind", applied, pending });
 });
 app.MapFallbackToFile("index.html");
 
