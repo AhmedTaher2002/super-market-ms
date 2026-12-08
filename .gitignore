@@ -1,0 +1,16 @@
+# .NET
+bin/
+obj/
+*.user
+# Node / Angular
+node_modules/
+dist/
+.angular/
+# Local secrets and build output
+.env
+*.Production.json
+deploy/**/out/
+# Tooling
+.vs/
+.vscode/
+.DS_Store
