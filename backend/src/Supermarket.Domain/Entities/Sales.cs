@@ -18,6 +18,11 @@ public class Sale
     /// <summary>The warehouse the sale was rung in. Stock left from here, so a sale always names where it came from.</summary>
     public int WarehouseId { get; set; }
     public int? CustomerId { get; set; }
+    /// <summary>The till the sale was rung on, when the till said which one it is. Cash attribution to a shift hangs
+    /// off this, so a sale that names no till still sells normally - it simply is not counted in any drawer.</summary>
+    public int? TillId { get; set; }
+    /// <summary>The open shift on that till at the moment of the sale. Null when the till had no shift open.</summary>
+    public int? ShiftId { get; set; }
     public string? CashierName { get; set; }
     public decimal Subtotal { get; set; }
     public decimal Discount { get; set; }

@@ -19,6 +19,10 @@ interface SaleResult { id: number; number: string; subtotal: number; discount: n
           <select id="wh" [(ngModel)]="warehouseId" name="wh" aria-label="المستودع">
             @for (w of warehouses(); track w.id) { <option [ngValue]="w.id">{{ w.name }}</option> }
           </select>
+          <select id="till" [(ngModel)]="tillId" name="till" aria-label="الخزنة" (ngModelChange)="pickTill()">
+            <option [ngValue]="0">بدون خزنة</option>
+            @for (t of tills(); track t.id) { <option [ngValue]="t.id">{{ t.name }}</option> }
+          </select>
         </div>
         @if (error()) { <p class="ds-error">{{ error() }}</p> }
         @if (last()) {
@@ -83,8 +87,19 @@ export class PosPage {
 
   readonly warehouses = signal<{ id: number; name: string; isDefault: boolean }[]>([]);
   warehouseId = 0;
+  readonly tills = signal<{ id: number; name: string; openShift: { id: number } | null }[]>([]);
+  tillId = 0;
 
   constructor() {
+    // The drawer this device is. It is remembered per device, so the cashier picks it once, not on every sale.
+    this.api.get<{ id: number; name: string; openShift: { id: number } | null }[]>('/tills').subscribe({
+      next: (d) => {
+        this.tills.set(d);
+        const saved = Number(localStorage.getItem('sm.till') || 0);
+        if (saved && d.some((t) => t.id === saved)) this.tillId = saved;
+      },
+      error: () => this.tills.set([])
+    });
     // The till sells from the default warehouse unless the cashier picks another one for this sale.
     this.api.get<{ id: number; name: string; isDefault: boolean }[]>('/warehouses').subscribe({
       next: (d) => {
@@ -100,6 +115,8 @@ export class PosPage {
   readonly total = computed(() => Math.max(0, Math.round((this.subtotal() - Number(this.invoiceDiscount || 0)) * 100) / 100));
   readonly change = computed(() => Math.max(0, Math.round((Number(this.paid || 0) - this.total()) * 100) / 100));
   readonly canPay = computed(() => this.paymentMethod === 'Credit' ? this.customerId !== null : Number(this.paid || 0) >= this.total());
+
+  pickTill() { localStorage.setItem('sm.till', String(this.tillId || 0)); }
 
   lineTotal(l: CartLine) { return Math.round((l.unitPrice * l.quantity - l.discount) * 100) / 100; }
 
@@ -146,6 +163,7 @@ export class PosPage {
       paid: this.paymentMethod === 'Credit' ? 0 : Number(this.paid || 0),
       discount: Number(this.invoiceDiscount || 0),
       warehouseId: this.warehouseId || null,
+      tillId: this.tillId || null,
       lines: this.cart().map((l) => ({ barcode: null, productId: l.productId, quantity: l.quantity, unitPrice: l.unitPrice, discount: l.discount }))
     };
     this.api.post<SaleResult>('/sales', body).subscribe({

@@ -44,6 +44,8 @@ public class SupermarketDb(DbContextOptions<SupermarketDb> options) : DbContext(
     public DbSet<Warehouse> Warehouses => Set<Warehouse>();
     public DbSet<StockTransfer> StockTransfers => Set<StockTransfer>();
     public DbSet<StockTransferLine> StockTransferLines => Set<StockTransferLine>();
+    public DbSet<Till> Tills => Set<Till>();
+    public DbSet<Shift> Shifts => Set<Shift>();
 
     /// <summary>The warehouse stock goes to when nothing else is chosen: receipts, adjustments and sales all fall back
     /// to it. It is the row every existing balance was moved into when warehouses were introduced.</summary>
@@ -162,6 +164,20 @@ public class SupermarketDb(DbContextOptions<SupermarketDb> options) : DbContext(
         {
             e.Property(x => x.Quantity).HasPrecision(18, 4);
             e.HasIndex(x => x.TransferId);
+        });
+        b.Entity<Till>(e =>
+        {
+            e.HasIndex(x => x.Code).IsUnique();
+            e.HasIndex(x => x.IsActive);
+        });
+        b.Entity<Shift>(e =>
+        {
+            e.Property(x => x.OpeningFloat).HasPrecision(18, 4);
+            e.Property(x => x.CountedCash).HasPrecision(18, 4);
+            e.Property(x => x.ExpectedCash).HasPrecision(18, 4);
+            e.Property(x => x.Difference).HasPrecision(18, 4);
+            e.HasIndex(x => new { x.TillId, x.Status });
+            e.HasIndex(x => x.OpenedAtUnix);
         });
         base.OnModelCreating(b);
     }

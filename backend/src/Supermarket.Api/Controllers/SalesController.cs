@@ -14,7 +14,7 @@ namespace Supermarket.Api.Controllers;
 public class SalesController(SupermarketDb db, ICurrentUser me) : ControllerBase
 {
     public record SaleLineRequest(string? Barcode, int? ProductId, decimal Quantity, decimal? UnitPrice, decimal Discount, bool? FreeLine = null);
-    public record SaleRequest(int? CustomerId, string PaymentMethod, decimal Paid, decimal Discount, List<SaleLineRequest> Lines, int? WarehouseId = null);
+    public record SaleRequest(int? CustomerId, string PaymentMethod, decimal Paid, decimal Discount, List<SaleLineRequest> Lines, int? WarehouseId = null, int? TillId = null);
 
     [HttpGet("sales")]
     public async Task<IActionResult> Sales([FromQuery] int take = 50)
@@ -58,6 +58,21 @@ public class SalesController(SupermarketDb db, ICurrentUser me) : ControllerBase
             if (warehouse is null) return Problem(statusCode: 404, title: "مستودع غير موجود", detail: $"المستودع {chosen} غير موجود.");
             if (!warehouse.IsActive) return Problem(statusCode: 409, title: "مستودع موقوف", detail: warehouse.Name);
             saleWarehouseId = warehouse.Id;
+        }
+
+        // A till may say which drawer it is. When it does, the sale is stamped with the till and with the shift that is
+        // open on it, so the drawer's count can be checked against the cash that actually came in. No open shift is not
+        // a reason to refuse a sale: the sale still happens, it is simply not counted in any drawer.
+        int? saleTillId = null, saleShiftId = null;
+        if (req.TillId is int tillId)
+        {
+            var till = await db.Tills.AsNoTracking().FirstOrDefaultAsync(t => t.Id == tillId);
+            if (till is null) return Problem(statusCode: 404, title: "خزنة غير موجودة", detail: $"الخزنة {tillId} غير موجودة.");
+            if (!till.IsActive) return Problem(statusCode: 409, title: "خزنة موقوفة", detail: till.Name);
+            saleTillId = till.Id;
+            saleShiftId = await db.Shifts.AsNoTracking()
+                .Where(sh => sh.TillId == till.Id && sh.Status == ShiftStatus.Open)
+                .Select(sh => (int?)sh.Id).FirstOrDefaultAsync();
         }
 
         foreach (var item in req.Lines)
@@ -141,6 +156,8 @@ public class SalesController(SupermarketDb db, ICurrentUser me) : ControllerBase
             SoldAtUnix = soldAt.ToUnixTimeSeconds(),
             CustomerId = req.CustomerId,
             WarehouseId = saleWarehouseId,
+            TillId = saleTillId,
+            ShiftId = saleShiftId,
             CashierName = me.Username,
             Subtotal = Math.Round(subtotal, 2),
             Discount = req.Discount,
