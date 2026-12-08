@@ -21,6 +21,27 @@ public class CatalogController(SupermarketDb db, ICurrentUser me) : ControllerBa
     public record CustomerRequest(string Name, string? Phone, decimal CreditLimit);
     public record SupplierProductRequest(int SupplierId, int ProductId, string SupplierItemCode, string? SupplierBarcode, decimal PackSize, decimal? LastPrice);
 
+    /// <summary>Loads the platform default catalogue into this installation. Idempotent: a second run adds nothing.</summary>
+    [HttpPost("catalog/default")]
+    public async Task<IActionResult> LoadDefaultCatalogue()
+    {
+        if (!me.IsSuperAdmin && !me.IsOwner && !me.Permissions.Contains("products.import"))
+            return Problem(statusCode: 403, title: "لا تملك صلاحية الاستيراد",
+                detail: "تحتاج صلاحية استيراد المنتجات لتحميل الكتالوج الافتراضي.");
+
+        var result = await DefaultCatalogLoader.LoadAsync(db, me.Username ?? "catalog");
+        return Ok(new
+        {
+            added = result.Added,
+            skipped = result.Skipped,
+            barcodes = result.Barcodes,
+            categories = result.Categories,
+            message = result.Added == 0 && result.Skipped == 0
+                ? "الكتالوج الافتراضي محمّل بالفعل."
+                : $"تمت إضافة {result.Added} منتج، وتم تخطي {result.Skipped} موجود مسبقاً."
+        });
+    }
+
     [HttpGet("categories")]
     public async Task<IActionResult> Categories([FromQuery] string? q)
     {

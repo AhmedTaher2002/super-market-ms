@@ -46,14 +46,16 @@ public static class DefaultCatalogLoader
         public string Barcode { get; set; } = "";
     }
 
-    public static async Task<(int Categories, int Products, int Barcodes)> LoadAsync(
+    public readonly record struct Result(int Categories, int Added, int Skipped, int Barcodes);
+
+    public static async Task<Result> LoadAsync(
         SupermarketDb db, string createdBy = "setup", CancellationToken ct = default)
     {
         // Idempotent: an installation that already carries the platform catalogue is left alone, and a
         // shop that typed a few products of its own before the catalogue arrived keeps them, because the
         // merge below skips any SKU or barcode that is already on file.
         if (await db.Products.AnyAsync(p => p.Sku.StartsWith(Prefix), ct))
-            return (0, 0, 0);
+            return new Result(0, 0, 0, 0);
         var knownSkus = (await db.Products.Select(p => p.Sku).ToListAsync(ct)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var knownBarcodes = (await db.ProductBarcodes.Select(b => b.Value).ToListAsync(ct)).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
@@ -81,11 +83,12 @@ public static class DefaultCatalogLoader
         await db.SaveChangesAsync(ct);
 
         var pending = new List<(Product Product, ProductRow Row)>();
+        var skipped = 0;
         foreach (var row in file.Products)
         {
             var name = (row.Name ?? "").Trim();
             if (name.Length == 0 || string.IsNullOrWhiteSpace(row.Barcode)) continue;
-            if (knownSkus.Contains(row.Sku) || knownBarcodes.Contains(row.Barcode.Trim())) continue;
+            if (knownSkus.Contains(row.Sku) || knownBarcodes.Contains(row.Barcode.Trim())) { skipped++; continue; }
             knownSkus.Add(row.Sku);
             knownBarcodes.Add(row.Barcode.Trim());
             var product = new Product
@@ -120,6 +123,6 @@ public static class DefaultCatalogLoader
         }
         await db.SaveChangesAsync(ct);
 
-        return (categoryIds.Count, pending.Count, barcodes);
+        return new Result(categoryIds.Count, pending.Count, skipped, barcodes);
     }
 }
