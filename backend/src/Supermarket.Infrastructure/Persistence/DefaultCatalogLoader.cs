@@ -17,6 +17,9 @@ public static class DefaultCatalogLoader
 {
     public const string ResourceName = "Supermarket.Infrastructure.DefaultCatalog.default-catalog.json";
 
+    /// <summary>Every SKU the platform catalogue ships with starts with this, so a loaded catalogue is recognisable.</summary>
+    public const string Prefix = "SM-";
+
     private sealed class CatalogFile
     {
         public string? Licence { get; set; }
@@ -46,8 +49,13 @@ public static class DefaultCatalogLoader
     public static async Task<(int Categories, int Products, int Barcodes)> LoadAsync(
         SupermarketDb db, string createdBy = "setup", CancellationToken ct = default)
     {
-        if (await db.Products.AnyAsync(ct))
+        // Idempotent: an installation that already carries the platform catalogue is left alone, and a
+        // shop that typed a few products of its own before the catalogue arrived keeps them, because the
+        // merge below skips any SKU or barcode that is already on file.
+        if (await db.Products.AnyAsync(p => p.Sku.StartsWith(Prefix), ct))
             return (0, 0, 0);
+        var knownSkus = (await db.Products.Select(p => p.Sku).ToListAsync(ct)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var knownBarcodes = (await db.ProductBarcodes.Select(b => b.Value).ToListAsync(ct)).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         await using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(ResourceName)
             ?? throw new InvalidOperationException($"Default catalogue resource '{ResourceName}' is missing from the build.");
@@ -77,6 +85,9 @@ public static class DefaultCatalogLoader
         {
             var name = (row.Name ?? "").Trim();
             if (name.Length == 0 || string.IsNullOrWhiteSpace(row.Barcode)) continue;
+            if (knownSkus.Contains(row.Sku) || knownBarcodes.Contains(row.Barcode.Trim())) continue;
+            knownSkus.Add(row.Sku);
+            knownBarcodes.Add(row.Barcode.Trim());
             var product = new Product
             {
                 Sku = row.Sku,
