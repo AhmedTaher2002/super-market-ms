@@ -16,7 +16,7 @@ public class PurchasingController(SupermarketDb db, ICurrentUser me) : Controlle
     public record OrderLine(int ProductId, decimal Quantity, decimal UnitCost);
     public record OrderRequest(int SupplierId, string? Notes, List<OrderLine> Lines);
     public record ReceiptLine(int ProductId, decimal Quantity, decimal UnitCost, string? SupplierBarcode);
-    public record ReceiptRequest(int? PurchaseOrderId, int SupplierId, string? Notes, List<ReceiptLine> Lines);
+    public record ReceiptRequest(int? PurchaseOrderId, int SupplierId, string? Notes, List<ReceiptLine> Lines, int? WarehouseId = null);
 
     [HttpGet("purchase-orders")]
     public async Task<IActionResult> Orders([FromQuery] string? status, [FromQuery] int take = 50)
@@ -139,7 +139,7 @@ public class PurchasingController(SupermarketDb db, ICurrentUser me) : Controlle
         };
         db.GoodsReceipts.Add(receipt);
 
-        var receiptWarehouseId = await db.DefaultWarehouseIdAsync();
+        var receiptWarehouseId = req.WarehouseId is int chosenWarehouse ? chosenWarehouse : await db.DefaultWarehouseIdAsync();
 
         foreach (var line in req.Lines)
         {
@@ -186,9 +186,10 @@ public class PurchasingController(SupermarketDb db, ICurrentUser me) : Controlle
     }
 
     [HttpGet("stock")]
-    public async Task<IActionResult> Stock([FromQuery] string? q, [FromQuery] bool onlyPositive = true, [FromQuery] int take = 100)
+    public async Task<IActionResult> Stock([FromQuery] string? q, [FromQuery] int? warehouseId, [FromQuery] bool onlyPositive = true, [FromQuery] int take = 100)
     {
-        var query = db.StockOnHands.AsNoTracking()
+        var wid = warehouseId ?? await db.DefaultWarehouseIdAsync();
+        var query = db.StockOnHands.AsNoTracking().Where(s => s.WarehouseId == wid)
             .Join(db.Products.AsNoTracking(), s => s.ProductId, p => p.Id, (s, p) => new { s, p });
         if (onlyPositive) query = query.Where(x => x.s.Quantity > 0);
         if (!string.IsNullOrWhiteSpace(q))
@@ -197,7 +198,7 @@ public class PurchasingController(SupermarketDb db, ICurrentUser me) : Controlle
             query = query.Where(x => x.p.SearchNameNormalized.Contains(n) || x.p.Sku.Contains(q));
         }
         var rows = await query.OrderBy(x => x.p.Name).Take(Math.Clamp(take, 1, 500))
-            .Select(x => new { productId = x.p.Id, x.p.Sku, x.p.Name, x.p.Unit, quantity = x.s.Quantity, lastCost = x.s.LastCost, x.s.UpdatedAt })
+            .Select(x => new { productId = x.p.Id, x.p.Sku, x.p.Name, x.p.Unit, quantity = x.s.Quantity, lastCost = x.s.LastCost, x.s.WarehouseId, x.s.UpdatedAt })
             .ToListAsync();
         return Ok(rows);
     }

@@ -10,6 +10,8 @@ export interface NavLink {
   gate?: NavGate;
   /** Screen key used by the tenant's hidden-screen list. */
   screen?: string;
+  /** Highlight only on this exact path, for a link that has screens nested under it. */
+  exact?: boolean;
 }
 
 export interface NavSection {
@@ -34,7 +36,9 @@ export const NAVIGATION: NavSection[] = [
   { label: 'المخزون', icon: 'fa-boxes-stacked', links: [
     { path: '/catalog/products', label: 'المنتجات', icon: 'fa-barcode', screen: 'products' },
     { path: '/catalog/categories', label: 'الأصناف', icon: 'fa-tags', screen: 'categories' },
-    { path: '/stock', label: 'أرصدة وحركة المخزون', icon: 'fa-warehouse', screen: 'stock' },
+    { path: '/stock', label: 'أرصدة وحركة المخزون', icon: 'fa-warehouse', screen: 'stock', exact: true },
+    { path: '/stock/transfers', label: 'التحويل بين المستودعات', icon: 'fa-right-left', screen: 'transfers' },
+    { path: '/stock/warehouses', label: 'المستودعات', icon: 'fa-warehouse', screen: 'warehouses' },
   ] },
 
   // Buying: the order, then who it came from.

@@ -125,4 +125,58 @@ public static class DefaultCatalogLoader
 
         return new Result(categoryIds.Count, pending.Count, skipped, barcodes);
     }
+
+    public readonly record struct NameRepair(int CategoriesFixed, int NamesFixed, int Unchanged, int NotFound);
+
+    /// <summary>Puts the real names back after they were lost on the way into the database. Only the name and its
+    /// search form are touched: price, category, stock and anything the shop created itself stay exactly as they are.
+    /// A name is rewritten only when it is visibly damaged (its non-ASCII characters were replaced by '?') or when the
+    /// catalogue now carries an Arabic name for a row that has none.</summary>
+    public static async Task<NameRepair> RepairNamesAsync(SupermarketDb db, CancellationToken ct = default)
+    {
+        await using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(ResourceName)
+            ?? throw new InvalidOperationException($"Default catalogue resource '{ResourceName}' is missing from the build.");
+        var file = await JsonSerializer.DeserializeAsync<CatalogFile>(stream, new JsonSerializerOptions
+        {
+            PropertyNameCaseInsensitive = true
+        }, ct) ?? throw new InvalidOperationException("Default catalogue resource could not be parsed.");
+
+        static bool HasArabic(string s) => s.Any(ch => ch >= '\u0600' && ch <= '\u06ff');
+        static string AsDamaged(string name) => new(name.Select(ch => ch <= 127 ? ch : '?').ToArray());
+
+        int categoriesFixed = 0, namesFixed = 0, unchanged = 0, notFound = 0;
+
+        var categories = await db.Categories.ToListAsync(ct);
+        foreach (var row in file.Categories)
+        {
+            var wanted = row.Name.Trim();
+            if (wanted.Length == 0) continue;
+            var damaged = AsDamaged(wanted);
+            var hit = categories.FirstOrDefault(c => c.Name == wanted) ?? categories.FirstOrDefault(c => c.Name == damaged);
+            if (hit is null) { notFound++; continue; }
+            if (hit.Name == wanted) { unchanged++; continue; }
+            hit.Name = wanted;
+            hit.NameNormalized = ArabicText.Normalize(wanted);
+            categoriesFixed++;
+        }
+
+        var products = await db.Products.Where(p => p.Sku.StartsWith(Prefix)).ToListAsync(ct);
+        var bySku = products.ToDictionary(p => p.Sku, StringComparer.OrdinalIgnoreCase);
+        foreach (var row in file.Products)
+        {
+            var wanted = row.Name.Trim();
+            if (wanted.Length == 0) continue;
+            if (!bySku.TryGetValue(row.Sku, out var product)) { notFound++; continue; }
+            if (product.Name == wanted) { unchanged++; continue; }
+            var damagedNow = product.Name.Contains('?') && product.Name == AsDamaged(wanted);
+            var gainsArabic = HasArabic(wanted) && !HasArabic(product.Name);
+            if (!damagedNow && !gainsArabic) { unchanged++; continue; }
+            product.Name = wanted;
+            product.SearchNameNormalized = ArabicText.Normalize(wanted);
+            namesFixed++;
+        }
+
+        await db.SaveChangesAsync(ct);
+        return new NameRepair(categoriesFixed, namesFixed, unchanged, notFound);
+    }
 }

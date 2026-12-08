@@ -42,6 +42,8 @@ public class SupermarketDb(DbContextOptions<SupermarketDb> options) : DbContext(
     public DbSet<SaleLine> SaleLines => Set<SaleLine>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
     public DbSet<Warehouse> Warehouses => Set<Warehouse>();
+    public DbSet<StockTransfer> StockTransfers => Set<StockTransfer>();
+    public DbSet<StockTransferLine> StockTransferLines => Set<StockTransferLine>();
 
     /// <summary>The warehouse stock goes to when nothing else is chosen: receipts, adjustments and sales all fall back
     /// to it. It is the row every existing balance was moved into when warehouses were introduced.</summary>
@@ -149,6 +151,17 @@ public class SupermarketDb(DbContextOptions<SupermarketDb> options) : DbContext(
         {
             e.HasIndex(x => x.Code).IsUnique();
             e.HasIndex(x => x.IsDefault);
+        });
+        b.Entity<StockTransfer>(e =>
+        {
+            e.HasIndex(x => x.Number).IsUnique();
+            e.HasIndex(x => x.CreatedAt);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(x => x.TransferId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<StockTransferLine>(e =>
+        {
+            e.Property(x => x.Quantity).HasPrecision(18, 4);
+            e.HasIndex(x => x.TransferId);
         });
         base.OnModelCreating(b);
     }

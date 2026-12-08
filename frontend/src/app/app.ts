@@ -24,7 +24,7 @@ import { Crumb, crumbFor, visibleNav } from './core/navigation';
                 </div>
                 <div class="grp-links">
                   @for (l of s.links; track l.path) {
-                    <a [routerLink]="l.path" routerLinkActive="on" [routerLinkActiveOptions]="{ exact: l.path === '/' }" [attr.title]="layout() === 'mini' ? l.label : null">
+                    <a [routerLink]="l.path" routerLinkActive="on" [routerLinkActiveOptions]="{ exact: l.path === '/' || !!l.exact }" [attr.title]="layout() === 'mini' ? l.label : null">
                       <i class="fa-solid" [class]="l.icon" aria-hidden="true"></i><span>{{ l.label }}</span>
                     </a>
                   }

@@ -14,7 +14,7 @@ namespace Supermarket.Api.Controllers;
 public class SalesController(SupermarketDb db, ICurrentUser me) : ControllerBase
 {
     public record SaleLineRequest(string? Barcode, int? ProductId, decimal Quantity, decimal? UnitPrice, decimal Discount, bool? FreeLine = null);
-    public record SaleRequest(int? CustomerId, string PaymentMethod, decimal Paid, decimal Discount, List<SaleLineRequest> Lines);
+    public record SaleRequest(int? CustomerId, string PaymentMethod, decimal Paid, decimal Discount, List<SaleLineRequest> Lines, int? WarehouseId = null);
 
     [HttpGet("sales")]
     public async Task<IActionResult> Sales([FromQuery] int take = 50)
@@ -33,7 +33,7 @@ public class SalesController(SupermarketDb db, ICurrentUser me) : ControllerBase
         return Ok(new
         {
             sale.Id, sale.Number, sale.SoldAt, sale.Subtotal, sale.Discount, sale.Total, sale.Paid, sale.Change,
-            sale.PaymentMethod, sale.Status, sale.CashierName,
+            sale.PaymentMethod, sale.Status, sale.CashierName, sale.WarehouseId,
             lines = sale.Lines.Select(l => new { l.Id, l.ProductId, l.Barcode, l.Quantity, l.UnitPrice, l.UnitCost, l.Discount, l.LineTotal,
                 lineCost = l.UnitCost is null ? (decimal?)null : Math.Round(l.UnitCost.Value * l.Quantity, 2) })
         });
@@ -50,7 +50,15 @@ public class SalesController(SupermarketDb db, ICurrentUser me) : ControllerBase
 
         var lines = new List<SaleLine>();
         decimal subtotal = 0;
+        // The till can ring a sale against any warehouse; when it does not say, the default one is used.
         var saleWarehouseId = await db.DefaultWarehouseIdAsync();
+        if (req.WarehouseId is int chosen)
+        {
+            var warehouse = await db.Warehouses.AsNoTracking().FirstOrDefaultAsync(w => w.Id == chosen);
+            if (warehouse is null) return Problem(statusCode: 404, title: "مستودع غير موجود", detail: $"المستودع {chosen} غير موجود.");
+            if (!warehouse.IsActive) return Problem(statusCode: 409, title: "مستودع موقوف", detail: warehouse.Name);
+            saleWarehouseId = warehouse.Id;
+        }
 
         foreach (var item in req.Lines)
         {
@@ -132,6 +140,7 @@ public class SalesController(SupermarketDb db, ICurrentUser me) : ControllerBase
             SoldAt = soldAt,
             SoldAtUnix = soldAt.ToUnixTimeSeconds(),
             CustomerId = req.CustomerId,
+            WarehouseId = saleWarehouseId,
             CashierName = me.Username,
             Subtotal = Math.Round(subtotal, 2),
             Discount = req.Discount,

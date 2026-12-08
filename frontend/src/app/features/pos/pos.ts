@@ -14,6 +14,12 @@ interface SaleResult { id: number; number: string; subtotal: number; discount: n
     <div class="pos">
       <section class="ds-sec">
         <h1>نقطة البيع</h1>
+        <div class="pos-wh">
+          <label for="wh">المستودع</label>
+          <select id="wh" [(ngModel)]="warehouseId" name="wh" aria-label="المستودع">
+            @for (w of warehouses(); track w.id) { <option [ngValue]="w.id">{{ w.name }}</option> }
+          </select>
+        </div>
         @if (error()) { <p class="ds-error">{{ error() }}</p> }
         @if (last()) {
           <div class="receipt">
@@ -75,6 +81,21 @@ export class PosPage {
 
   barcode = ''; invoiceDiscount = 0; paid = 0; paymentMethod = 'Cash'; customerId: number | null = null;
 
+  readonly warehouses = signal<{ id: number; name: string; isDefault: boolean }[]>([]);
+  warehouseId = 0;
+
+  constructor() {
+    // The till sells from the default warehouse unless the cashier picks another one for this sale.
+    this.api.get<{ id: number; name: string; isDefault: boolean }[]>('/warehouses').subscribe({
+      next: (d) => {
+        this.warehouses.set(d);
+        const def = d.find((w) => w.isDefault) ?? d[0];
+        if (def) this.warehouseId = def.id;
+      },
+      error: () => {}
+    });
+  }
+
   readonly subtotal = computed(() => this.cart().reduce((s, l) => s + this.lineTotal(l), 0));
   readonly total = computed(() => Math.max(0, Math.round((this.subtotal() - Number(this.invoiceDiscount || 0)) * 100) / 100));
   readonly change = computed(() => Math.max(0, Math.round((Number(this.paid || 0) - this.total()) * 100) / 100));
@@ -124,6 +145,7 @@ export class PosPage {
       paymentMethod: this.paymentMethod,
       paid: this.paymentMethod === 'Credit' ? 0 : Number(this.paid || 0),
       discount: Number(this.invoiceDiscount || 0),
+      warehouseId: this.warehouseId || null,
       lines: this.cart().map((l) => ({ barcode: null, productId: l.productId, quantity: l.quantity, unitPrice: l.unitPrice, discount: l.discount }))
     };
     this.api.post<SaleResult>('/sales', body).subscribe({

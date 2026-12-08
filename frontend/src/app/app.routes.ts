@@ -19,6 +19,8 @@ export const routes: Routes = [
       { path: 'catalog/suppliers', loadComponent: () => import('./features/catalog/suppliers').then((m) => m.SuppliersPage) },
       { path: 'catalog/customers', loadComponent: () => import('./features/catalog/customers').then((m) => m.CustomersPage) },
       { path: 'stock', loadComponent: () => import('./features/stock/stock').then((m) => m.StockPage) },
+      { path: 'stock/transfers', loadComponent: () => import('./features/stock/transfers').then((m) => m.TransfersPage) },
+      { path: 'stock/warehouses', loadComponent: () => import('./features/stock/warehouses').then((m) => m.WarehousesPage) },
       { path: 'purchasing', loadComponent: () => import('./features/purchasing/purchasing').then((m) => m.PurchasingPage) },
       { path: 'reports', loadComponent: () => import('./features/reports/reports').then((m) => m.ReportsPage) },
       { path: 'account', loadComponent: () => import('./features/account/account').then((m) => m.AccountPage) },

@@ -110,6 +110,21 @@ public class CatalogController(SupermarketDb db, ICurrentUser me) : ControllerBa
         return Ok(new { product.Id, product.Sku, product.Name, product.BasePrice, product.Cost });
     }
 
+    /// <summary>Repairs catalogue names in place. It exists because names that travel through a non-Unicode literal
+    /// arrive as '?', and because the catalogue now carries Arabic names the first load did not have.</summary>
+    [HttpPost("catalog/default/names")]
+    public async Task<IActionResult> RepairCatalogNames()
+    {
+        if (!me.IsSuperAdmin && !me.IsOwner && !me.Permissions.Contains("products.import"))
+            return Problem(statusCode: 403, title: "لا تملك صلاحية تعديل المنتجات");
+        var r = await DefaultCatalogLoader.RepairNamesAsync(db);
+        return Ok(new
+        {
+            categoriesFixed = r.CategoriesFixed, namesFixed = r.NamesFixed, unchanged = r.Unchanged, notFound = r.NotFound,
+            message = $"تم إصلاح {r.NamesFixed} اسم صنف و{r.CategoriesFixed} قسم. لم تتغير الأسعار ولا الأقسام ولا الأرصدة."
+        });
+    }
+
     [HttpPost("products")]
     public async Task<IActionResult> CreateProduct(ProductRequest req)
     {

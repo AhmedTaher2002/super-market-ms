@@ -15,6 +15,8 @@ public class Sale
 
     /// <summary>SoldAt as Unix seconds. Reports filter and group on this because it is indexable and comparable on every provider.</summary>
     public long SoldAtUnix { get; set; }
+    /// <summary>The warehouse the sale was rung in. Stock left from here, so a sale always names where it came from.</summary>
+    public int WarehouseId { get; set; }
     public int? CustomerId { get; set; }
     public string? CashierName { get; set; }
     public decimal Subtotal { get; set; }

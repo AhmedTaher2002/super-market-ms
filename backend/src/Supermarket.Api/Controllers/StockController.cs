@@ -12,7 +12,7 @@ namespace Supermarket.Api.Controllers;
 [Authorize(Policy = "Staff")]
 public class StockController(SupermarketDb db, ICurrentUser me) : ControllerBase
 {
-    public record AdjustRequest(int ProductId, decimal? CountedQuantity, decimal? Delta, string Reason);
+    public record AdjustRequest(int ProductId, decimal? CountedQuantity, decimal? Delta, string Reason, int? WarehouseId = null);
 
     /// <summary>Stock count correction. Records the reason and the quantity after, never just overwrites the number.</summary>
     [HttpPost("adjust")]
@@ -25,7 +25,7 @@ public class StockController(SupermarketDb db, ICurrentUser me) : ControllerBase
             return Problem(statusCode: 400, title: "لا توجد كمية", detail: "أدخل الكمية المعدودة أو الفرق.");
         var product = await db.Products.FirstOrDefaultAsync(p => p.Id == req.ProductId);
         if (product is null) return NotFound();
-        var warehouseId = await db.DefaultWarehouseIdAsync();
+        var warehouseId = req.WarehouseId is int chosen ? chosen : await db.DefaultWarehouseIdAsync();
 
         var stock = await db.StockOnHands.FirstOrDefaultAsync(s => s.ProductId == req.ProductId && s.WarehouseId == warehouseId);
         if (stock is null)

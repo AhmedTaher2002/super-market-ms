@@ -5,6 +5,8 @@ public static class StockMovementKinds
     public const string Receipt = "Receipt";
     public const string Sale = "Sale";
     public const string Adjustment = "Adjustment";
+    public const string TransferOut = "TransferOut";
+    public const string TransferIn = "TransferIn";
 }
 
 /// <summary>Every change to stock leaves a row here, so a count can always be explained later.</summary>

@@ -686,3 +686,8 @@ h2{font-size:1.05rem;margin:24px 0 10px}
 .price-set{display:grid;gap:6px;justify-items:start}
 .price-set .inline{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .price-set input{width:110px}
+
+/* Warehouse picker on the till and the stock screen: a plain labelled select, not a settings dialog. */
+.pos-wh{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 14px}
+.pos-wh label{font-weight:700;font-size:.9rem}
+.pos-wh select{min-width:180px}

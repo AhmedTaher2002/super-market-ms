@@ -24,6 +24,13 @@ const KINDS: Record<string, string> = { Receipt: 'استلام', Sale: 'بيع',
       @if (error()) { <p class="ds-error">{{ error() }}</p> }
       @if (notice()) { <p class="notice">{{ notice() }}</p> }
 
+      <div class="pos-wh">
+        <label for="swh">المستودع</label>
+        <select id="swh" [(ngModel)]="warehouseId" name="swh" (ngModelChange)="load()" aria-label="المستودع">
+          @for (w of warehouses(); track w.id) { <option [ngValue]="w.id">{{ w.name }}</option> }
+        </select>
+      </div>
+
       <form class="search-inline" (ngSubmit)="load()">
         <input [(ngModel)]="q" name="q" placeholder="ابحث بالاسم أو الرمز…" aria-label="بحث">
         <button class="go" type="submit" aria-label="بحث"><i class="fa-solid fa-magnifying-glass"></i></button>
@@ -134,10 +141,24 @@ export class StockPage {
   readonly showCreate = signal(false);
   readonly creating = signal(false);
 
+  readonly warehouses = signal<{ id: number; name: string; isDefault: boolean }[]>([]);
+  warehouseId = 0;
+
   q = ''; adjustProductId: number | null = null; counted: number | null = null; reason = '';
   newName = ''; newBarcode = ''; newUnit = 'piece'; newCategoryId: number | null = null;
 
-  constructor() { this.load(); this.api.get<CategoryRow[]>('/categories').subscribe({ next: (d) => this.categories.set(d), error: () => {} }); }
+  constructor() {
+    this.api.get<{ id: number; name: string; isDefault: boolean }[]>('/warehouses').subscribe({
+      next: (d) => {
+        this.warehouses.set(d);
+        const def = d.find((w) => w.isDefault) ?? d[0];
+        if (def) this.warehouseId = def.id;
+        this.load();
+      },
+      error: () => this.load()
+    });
+    this.api.get<CategoryRow[]>('/categories').subscribe({ next: (d) => this.categories.set(d), error: () => {} });
+  }
 
   private looksLikeBarcode(v: string) { return /^\d{8,14}$/.test(v.trim()); }
 
@@ -199,7 +220,8 @@ export class StockPage {
 
   load() {
     const term = this.q ? `&q=${encodeURIComponent(this.q)}` : '';
-    this.api.get<StockRow[]>(`/stock?take=200${term}`).subscribe({
+    const wh = this.warehouseId ? `&warehouseId=${this.warehouseId}` : '';
+    this.api.get<StockRow[]>(`/stock?take=200${term}${wh}`).subscribe({
       next: (d) => this.rows.set(d),
       error: (e) => this.error.set(e?.error?.detail ?? 'تعذر تحميل المخزون.')
     });
@@ -224,7 +246,8 @@ export class StockPage {
     if (!this.adjustProductId || !this.reason.trim()) return;
     this.busy.set(true); this.error.set(''); this.notice.set('');
     this.api.post<{ quantity: number; delta: number }>('/stock/adjust', {
-      productId: this.adjustProductId, countedQuantity: this.counted === null ? null : Number(this.counted), delta: null, reason: this.reason
+      productId: this.adjustProductId, countedQuantity: this.counted === null ? null : Number(this.counted), delta: null, reason: this.reason,
+      warehouseId: this.warehouseId || null
     }).subscribe({
       next: (r) => {
         this.busy.set(false);

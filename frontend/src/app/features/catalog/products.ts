@@ -25,6 +25,9 @@ const UNITS = [['piece', 'قطعة'], ['kg', 'كيلو'], ['gram', 'جرام'], 
           <button class="ds-btn ds-secondary" type="button" [disabled]="busy()" (click)="loadCatalogue()">
             تحميل الكتالوج الافتراضي
           </button>
+          <button class="ds-btn ds-secondary" type="button" [disabled]="busy()" (click)="repairNames()">
+            إصلاح أسماء الكتالوج
+          </button>
         }
       </header>
       @if (error()) { <p class="ds-error">{{ error() }}</p> }
@@ -163,6 +166,15 @@ export class ProductsPage {
     }).subscribe({
       next: () => { this.busy.set(false); this.notice.set('تمت إضافة المنتج.'); this.sku = ''; this.name = ''; this.basePrice = 0; this.cost = 0; this.isWeighed = false; this.load(); },
       error: (e) => { this.busy.set(false); this.error.set(e?.error?.detail ?? e?.error?.title ?? 'تعذر إضافة المنتج.'); }
+    });
+  }
+
+  repairNames() {
+    if (!confirm('سيتم تحديث أسماء أصناف الكتالوج فقط، بدون تغيير الأسعار أو الأقسام أو الأرصدة. هل تريد المتابعة؟')) return;
+    this.busy.set(true); this.error.set(''); this.notice.set('');
+    this.api.post<{ message: string }>('/catalog/default/names', {}).subscribe({
+      next: (r) => { this.busy.set(false); this.notice.set(r.message); this.load(); this.loadCategories(); },
+      error: (e) => { this.busy.set(false); this.error.set(e?.error?.detail ?? e?.error?.title ?? 'تعذر إصلاح الأسماء.'); }
     });
   }
 
