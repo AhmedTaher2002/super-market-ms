@@ -25,11 +25,12 @@ public class StockController(SupermarketDb db, ICurrentUser me) : ControllerBase
             return Problem(statusCode: 400, title: "لا توجد كمية", detail: "أدخل الكمية المعدودة أو الفرق.");
         var product = await db.Products.FirstOrDefaultAsync(p => p.Id == req.ProductId);
         if (product is null) return NotFound();
+        var warehouseId = await db.DefaultWarehouseIdAsync();
 
-        var stock = await db.StockOnHands.FirstOrDefaultAsync(s => s.ProductId == req.ProductId);
+        var stock = await db.StockOnHands.FirstOrDefaultAsync(s => s.ProductId == req.ProductId && s.WarehouseId == warehouseId);
         if (stock is null)
         {
-            stock = new StockOnHand { ProductId = req.ProductId, Quantity = 0 };
+            stock = new StockOnHand { ProductId = req.ProductId, WarehouseId = warehouseId, Quantity = 0 };
             db.StockOnHands.Add(stock);
         }
 
@@ -42,6 +43,7 @@ public class StockController(SupermarketDb db, ICurrentUser me) : ControllerBase
         db.StockMovements.Add(new StockMovement
         {
             ProductId = req.ProductId,
+            WarehouseId = warehouseId,
             Kind = StockMovementKinds.Adjustment,
             QuantityDelta = delta,
             QuantityAfter = stock.Quantity,
@@ -58,7 +60,7 @@ public class StockController(SupermarketDb db, ICurrentUser me) : ControllerBase
         var query = db.StockMovements.AsNoTracking();
         if (productId is int id) query = query.Where(m => m.ProductId == id);
         var rows = await query.OrderByDescending(m => m.Id).Take(Math.Clamp(take, 1, 500))
-            .Select(m => new { m.Id, m.ProductId, m.Kind, m.QuantityDelta, m.QuantityAfter, m.Reference, m.Note, m.CreatedBy, m.CreatedAt })
+            .Select(m => new { m.Id, m.ProductId, m.WarehouseId, m.Kind, m.QuantityDelta, m.QuantityAfter, m.Reference, m.Note, m.CreatedBy, m.CreatedAt })
             .ToListAsync();
         return Ok(rows);
     }

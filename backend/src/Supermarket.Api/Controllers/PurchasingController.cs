@@ -139,15 +139,17 @@ public class PurchasingController(SupermarketDb db, ICurrentUser me) : Controlle
         };
         db.GoodsReceipts.Add(receipt);
 
+        var receiptWarehouseId = await db.DefaultWarehouseIdAsync();
+
         foreach (var line in req.Lines)
         {
             var poLine = order?.Lines.FirstOrDefault(l => l.ProductId == line.ProductId);
             if (poLine is not null) poLine.ReceivedQuantity += line.Quantity;
 
-            var stock = await db.StockOnHands.FirstOrDefaultAsync(s => s.ProductId == line.ProductId);
+            var stock = await db.StockOnHands.FirstOrDefaultAsync(s => s.ProductId == line.ProductId && s.WarehouseId == receiptWarehouseId);
             if (stock is null)
             {
-                stock = new StockOnHand { ProductId = line.ProductId, Quantity = line.Quantity, LastCost = line.UnitCost };
+                stock = new StockOnHand { ProductId = line.ProductId, WarehouseId = receiptWarehouseId, Quantity = line.Quantity, LastCost = line.UnitCost };
                 db.StockOnHands.Add(stock);
             }
             else
@@ -160,6 +162,7 @@ public class PurchasingController(SupermarketDb db, ICurrentUser me) : Controlle
             db.StockMovements.Add(new StockMovement
             {
                 ProductId = line.ProductId,
+                WarehouseId = receiptWarehouseId,
                 Kind = StockMovementKinds.Receipt,
                 QuantityDelta = line.Quantity,
                 QuantityAfter = stock.Quantity,

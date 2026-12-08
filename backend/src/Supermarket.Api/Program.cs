@@ -84,6 +84,8 @@ app.MapGet("/health/ready", async (SupermarketDb db) =>
 {
     var ok = await db.Database.CanConnectAsync();
     if (!ok) return Results.StatusCode(503);
+    // SQLite is created with EnsureCreated and keeps no migration history, so it has nothing to report here.
+    if (db.Database.IsSqlite()) return Results.Ok(new { status = "ready", provider = "sqlite" });
     // The deploy has to be able to answer "is the schema current?" without opening the database panel, because
     // this host does not run migrations on boot. Pending is the list of migrations the database has not seen yet.
     var pending = (await db.Database.GetPendingMigrationsAsync()).ToList();

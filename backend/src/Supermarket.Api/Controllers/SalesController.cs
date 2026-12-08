@@ -50,6 +50,7 @@ public class SalesController(SupermarketDb db, ICurrentUser me) : ControllerBase
 
         var lines = new List<SaleLine>();
         decimal subtotal = 0;
+        var saleWarehouseId = await db.DefaultWarehouseIdAsync();
 
         foreach (var item in req.Lines)
         {
@@ -74,7 +75,7 @@ public class SalesController(SupermarketDb db, ICurrentUser me) : ControllerBase
 
             if (!product.IsActive) return Problem(statusCode: 409, title: "منتج موقوف", detail: product.Name);
 
-            var stock = await db.StockOnHands.FirstOrDefaultAsync(s => s.ProductId == product.Id);
+            var stock = await db.StockOnHands.FirstOrDefaultAsync(s => s.ProductId == product.Id && s.WarehouseId == saleWarehouseId);
             var available = stock?.Quantity ?? 0m;
             var alreadyInCart = lines.Where(l => l.ProductId == product.Id).Sum(l => l.Quantity);
             if (available - alreadyInCart < item.Quantity)
@@ -144,7 +145,7 @@ public class SalesController(SupermarketDb db, ICurrentUser me) : ControllerBase
 
         foreach (var line in lines)
         {
-            var stock = await db.StockOnHands.FirstOrDefaultAsync(s => s.ProductId == line.ProductId);
+            var stock = await db.StockOnHands.FirstOrDefaultAsync(s => s.ProductId == line.ProductId && s.WarehouseId == saleWarehouseId);
             if (stock is not null)
             {
                 stock.Quantity -= line.Quantity;
@@ -152,6 +153,7 @@ public class SalesController(SupermarketDb db, ICurrentUser me) : ControllerBase
                 db.StockMovements.Add(new StockMovement
                 {
                     ProductId = line.ProductId,
+                    WarehouseId = saleWarehouseId,
                     Kind = StockMovementKinds.Sale,
                     QuantityDelta = -line.Quantity,
                     QuantityAfter = stock.Quantity,

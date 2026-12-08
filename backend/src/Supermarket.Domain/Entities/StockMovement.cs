@@ -12,6 +12,10 @@ public class StockMovement
 {
     public int Id { get; set; }
     public int ProductId { get; set; }
+
+    /// <summary>The warehouse the movement happened in. A balance per warehouse is the sum of that warehouse's
+    /// movements, so this column is what keeps a quantity explainable once there is more than one place.</summary>
+    public int WarehouseId { get; set; }
     public string Kind { get; set; } = StockMovementKinds.Adjustment;
     public decimal QuantityDelta { get; set; }
     public decimal QuantityAfter { get; set; }

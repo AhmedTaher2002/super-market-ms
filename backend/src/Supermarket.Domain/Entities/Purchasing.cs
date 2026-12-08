@@ -57,6 +57,9 @@ public class StockOnHand
 {
     public int Id { get; set; }
     public int ProductId { get; set; }
+
+    /// <summary>Which warehouse this balance belongs to. A balance is one row per product per warehouse.</summary>
+    public int WarehouseId { get; set; }
     public decimal Quantity { get; set; }
     public decimal LastCost { get; set; }
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;

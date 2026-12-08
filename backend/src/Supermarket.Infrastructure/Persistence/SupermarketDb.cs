@@ -41,6 +41,12 @@ public class SupermarketDb(DbContextOptions<SupermarketDb> options) : DbContext(
     public DbSet<Sale> Sales => Set<Sale>();
     public DbSet<SaleLine> SaleLines => Set<SaleLine>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
+    public DbSet<Warehouse> Warehouses => Set<Warehouse>();
+
+    /// <summary>The warehouse stock goes to when nothing else is chosen: receipts, adjustments and sales all fall back
+    /// to it. It is the row every existing balance was moved into when warehouses were introduced.</summary>
+    public Task<int> DefaultWarehouseIdAsync(CancellationToken ct = default) =>
+        Warehouses.Where(w => w.IsDefault).Select(w => w.Id).FirstAsync(ct);
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -135,9 +141,14 @@ public class SupermarketDb(DbContextOptions<SupermarketDb> options) : DbContext(
         });
         b.Entity<StockOnHand>(e =>
         {
-            e.HasIndex(x => x.ProductId).IsUnique();
+            e.HasIndex(x => new { x.ProductId, x.WarehouseId }).IsUnique();
             e.Property(x => x.Quantity).HasPrecision(18, 4);
             e.Property(x => x.LastCost).HasPrecision(18, 4);
+        });
+        b.Entity<Warehouse>(e =>
+        {
+            e.HasIndex(x => x.Code).IsUnique();
+            e.HasIndex(x => x.IsDefault);
         });
         base.OnModelCreating(b);
     }
