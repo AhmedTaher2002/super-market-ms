@@ -33,6 +33,11 @@ public class SupermarketDb(DbContextOptions<SupermarketDb> options) : DbContext(
     public DbSet<Supplier> Suppliers => Set<Supplier>();
     public DbSet<SupplierProduct> SupplierProducts => Set<SupplierProduct>();
     public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
+    public DbSet<PurchaseOrderLine> PurchaseOrderLines => Set<PurchaseOrderLine>();
+    public DbSet<GoodsReceipt> GoodsReceipts => Set<GoodsReceipt>();
+    public DbSet<GoodsReceiptLine> GoodsReceiptLines => Set<GoodsReceiptLine>();
+    public DbSet<StockOnHand> StockOnHands => Set<StockOnHand>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -72,6 +77,36 @@ public class SupermarketDb(DbContextOptions<SupermarketDb> options) : DbContext(
             e.Property(x => x.LastPrice).HasPrecision(18, 4);
         });
         b.Entity<Customer>(e => e.HasIndex(x => x.SearchNameNormalized));
+        b.Entity<PurchaseOrder>(e =>
+        {
+            e.HasIndex(x => x.Number).IsUnique();
+            e.HasIndex(x => x.SupplierId);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(x => x.PurchaseOrderId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.Status).HasMaxLength(32);
+        });
+        b.Entity<PurchaseOrderLine>(e =>
+        {
+            e.Property(x => x.Quantity).HasPrecision(18, 4);
+            e.Property(x => x.UnitCost).HasPrecision(18, 4);
+            e.Property(x => x.ReceivedQuantity).HasPrecision(18, 4);
+            e.HasIndex(x => new { x.PurchaseOrderId, x.ProductId });
+        });
+        b.Entity<GoodsReceipt>(e =>
+        {
+            e.HasIndex(x => x.Number).IsUnique();
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(x => x.GoodsReceiptId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<GoodsReceiptLine>(e =>
+        {
+            e.Property(x => x.Quantity).HasPrecision(18, 4);
+            e.Property(x => x.UnitCost).HasPrecision(18, 4);
+        });
+        b.Entity<StockOnHand>(e =>
+        {
+            e.HasIndex(x => x.ProductId).IsUnique();
+            e.Property(x => x.Quantity).HasPrecision(18, 4);
+            e.Property(x => x.LastCost).HasPrecision(18, 4);
+        });
         base.OnModelCreating(b);
     }
 
