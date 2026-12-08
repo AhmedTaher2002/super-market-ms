@@ -90,6 +90,11 @@ export class PosPage {
     this.api.get<Resolved>(`/pos/resolve?value=${encodeURIComponent(code)}`).subscribe({
       next: (r) => {
         this.busy.set(false);
+        if (!(r.price > 0)) {
+          this.barcode = '';
+          this.error.set(`الصنف «${r.name}» بلا سعر بيع، ولا يمكن إضافته للفاتورة قبل تحديد سعره. حدّد السعر من شاشة المنتجات.`);
+          return;
+        }
         this.barcode = '';
         const existing = this.cart().find((l) => l.productId === r.productId);
         if (existing) {

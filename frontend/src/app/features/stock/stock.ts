@@ -24,9 +24,9 @@ const KINDS: Record<string, string> = { Receipt: 'استلام', Sale: 'بيع',
       @if (error()) { <p class="ds-error">{{ error() }}</p> }
       @if (notice()) { <p class="notice">{{ notice() }}</p> }
 
-      <form class="search" (ngSubmit)="load()">
+      <form class="search-inline" (ngSubmit)="load()">
         <input [(ngModel)]="q" name="q" placeholder="ابحث بالاسم أو الرمز…" aria-label="بحث">
-        <button class="ds-btn ds-secondary" type="submit">بحث</button>
+        <button class="go" type="submit" aria-label="بحث"><i class="fa-solid fa-magnifying-glass"></i></button>
       </form>
 
       <table class="ds-table">
@@ -162,8 +162,8 @@ export class StockPage {
     if (!name) return;
     this.creating.set(true); this.error.set(''); this.notice.set('');
     const code = this.newBarcode.trim();
-    const finish = () => {
-      const sku = code || `P-${Date.now().toString().slice(-6)}`;
+    const generated = () => `P-${Date.now().toString().slice(-6)}`;
+    const create = (sku: string, retry: boolean) => {
       this.api.post<{ id: number }>('/products', {
         sku, name, categoryId: this.newCategoryId, unit: this.newUnit,
         basePrice: 0, cost: 0, isWeighed: false, tareWeightGrams: null
@@ -175,9 +175,15 @@ export class StockPage {
               .subscribe({ next: select, error: (e) => { this.creating.set(false); this.pick(created.id); this.error.set(e?.error?.detail ?? 'أضيف الصنف لكن تعذر ربط الباركود.'); } });
           } else select();
         },
-        error: (e) => { this.creating.set(false); this.error.set(e?.error?.detail ?? e?.error?.title ?? 'تعذر إضافة الصنف.'); }
+        error: (e) => {
+          // A code used as an SKU can already be taken by another product; fall back to a free code
+          // rather than leaving him stuck on the stock screen.
+          if (retry && e?.status === 409) { create(generated(), false); return; }
+          this.creating.set(false); this.error.set(e?.error?.detail ?? e?.error?.title ?? 'تعذر إضافة الصنف.');
+        }
       });
     };
+    const finish = () => create(code || generated(), code.length > 0);
     if (code) {
       this.api.get<{ productId: number; name: string; sku: string }>(`/pos/resolve?value=${encodeURIComponent(code)}`).subscribe({
         next: (r) => { this.creating.set(false); this.error.set(`هذا الباركود مسجل بالفعل للصنف «${r.name}» (${r.sku}). اختره بدل إنشاء صنف جديد.`); this.pick(r.productId); },

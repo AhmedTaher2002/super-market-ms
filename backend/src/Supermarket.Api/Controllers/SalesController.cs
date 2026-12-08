@@ -13,7 +13,7 @@ namespace Supermarket.Api.Controllers;
 [Authorize(Policy = "Staff")]
 public class SalesController(SupermarketDb db, ICurrentUser me) : ControllerBase
 {
-    public record SaleLineRequest(string? Barcode, int? ProductId, decimal Quantity, decimal? UnitPrice, decimal Discount);
+    public record SaleLineRequest(string? Barcode, int? ProductId, decimal Quantity, decimal? UnitPrice, decimal Discount, bool? FreeLine = null);
     public record SaleRequest(int? CustomerId, string PaymentMethod, decimal Paid, decimal Discount, List<SaleLineRequest> Lines);
 
     [HttpGet("sales")]
@@ -81,6 +81,20 @@ public class SalesController(SupermarketDb db, ICurrentUser me) : ControllerBase
                     detail: $"{product.Name}: المتاح {available - alreadyInCart:0.###}، المطلوب {item.Quantity:0.###}.");
 
             var unitPrice = item.UnitPrice ?? product.BasePrice;
+
+            // Zero means "price not set", not "free". A product that ships with no price can be stocked
+            // and counted, but it cannot be sold until someone sets a price. A deliberately free line is
+            // allowed only with an explicit flag from the caller and the price-override permission, so a
+            // zero on a sale line always means an authorised free line and never a missing price.
+            if (unitPrice <= 0m)
+            {
+                var canOverride = me.IsSuperAdmin || me.IsOwner || me.Permissions.Contains("sales.price-override");
+                var freeAuthorised = item.FreeLine == true && canOverride && unitPrice == 0m;
+                if (!freeAuthorised)
+                    return Problem(statusCode: 409, title: "سعر غير محدد",
+                        detail: $"الصنف «{product.Name}» بلا سعر بيع، ولا يمكن بيعه بهذا الشكل. حدّد سعره من شاشة المنتجات ثم أعد المحاولة. السطر المجاني يحتاج اعتماد صلاحية «تعديل السعر».");
+            }
+
             var lineTotal = Math.Round(unitPrice * item.Quantity, 2) - item.Discount;
             if (lineTotal < 0) return Problem(statusCode: 400, title: "خصم أكبر من قيمة البند", detail: product.Name);
 
