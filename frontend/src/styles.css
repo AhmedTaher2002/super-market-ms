@@ -691,3 +691,15 @@ h2{font-size:1.05rem;margin:24px 0 10px}
 .pos-wh{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 14px}
 .pos-wh label{font-weight:700;font-size:.9rem}
 .pos-wh select{min-width:180px}
+
+/* A till's actions: two inputs and a button that must still be reachable on a phone. */
+.shift-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.shift-actions .ds-input { flex: 1 1 7rem; min-width: 0; }
+.shift-actions .ds-btn { flex: 0 0 auto; }
+.shift-time { white-space: nowrap; unicode-bidi: embed; }
+.shift-cell .num { white-space: nowrap; }
+.shift-cell { overflow-wrap: anywhere; }
+.shift-cell div { white-space: normal; }
+@media (max-width: 640px) {
+  .shift-actions .ds-btn { flex: 1 1 100%; }
+}

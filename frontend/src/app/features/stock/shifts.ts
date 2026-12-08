@@ -1,4 +1,4 @@
-import { DecimalPipe, SlicePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Api } from '../../core/api';
@@ -19,7 +19,7 @@ interface ShiftRow {
  * what was counted, and the difference between the two is written down instead of being swallowed. */
 @Component({
   selector: 'app-shifts',
-  imports: [FormsModule, DecimalPipe, SlicePipe],
+  imports: [FormsModule, DecimalPipe, DatePipe],
   template: `
     <section class="ds-sec">
       <header class="page-head">
@@ -39,26 +39,27 @@ interface ShiftRow {
                 @if (!t.isActive) { <span class="pill pill-inactive">موقوفة</span> }
               </td>
               <td data-label="المستودع">{{ t.warehouseName || 'الافتراضي' }}</td>
-              <td data-label="الوردية الحالية">
+              <td data-label="الوردية الحالية" class="shift-cell">
                 @if (t.openShift; as s) {
-                  <div>مفتوحة باسم {{ s.openedBy }}</div>
-                  <div class="muted small">من {{ s.openedAt | slice:0:16 }} · افتتاحي {{ s.openingFloat | number:'1.2-2' }}</div>
-                  <div class="muted small">مبيعات نقدية {{ s.cashSales | number:'1.2-2' }}</div>
+                  <div>{{ s.openedBy }}</div>
+                  <div class="muted small">فتحها في <span class="shift-time" dir="ltr">{{ s.openedAt | date:'dd/MM HH:mm' }}</span></div>
+                  <div class="muted small hide-sm">افتتاحي <span class="num">{{ s.openingFloat | number:'1.2-2' }}</span></div>
+                  <div class="muted small hide-sm">مبيعات <span class="num">{{ s.cashSales | number:'1.2-2' }}</span></div>
                 } @else { <span class="muted">مغلقة</span> }
               </td>
               <td data-label="النقدية المتوقعة" class="num">
                 {{ t.openShift ? (t.openShift.expectedNow | number:'1.2-2') : '—' }}
               </td>
               <td data-label="إجراءات">
-                <div class="inline">
+                <div class="shift-actions">
                   @if (t.openShift; as s) {
-                    <input class="ds-input num" type="number" step="0.01" min="0" style="width:7rem"
+                    <input class="ds-input num" type="number" step="0.01" min="0"
                            [name]="'counted' + t.id" [(ngModel)]="counted[t.id]" placeholder="المعدود" aria-label="النقدية المعدودة">
-                    <input class="ds-input" type="text" style="width:9rem"
+                    <input class="ds-input" type="text"
                            [name]="'note' + t.id" [(ngModel)]="notes[t.id]" placeholder="ملاحظة (اختياري)" aria-label="ملاحظة">
                     <button class="ds-btn ds-primary" type="button" [disabled]="busy()" (click)="close(t, s)">إغلاق الوردية</button>
                   } @else {
-                    <input class="ds-input num" type="number" step="0.01" min="0" style="width:7rem"
+                    <input class="ds-input num" type="number" step="0.01" min="0"
                            [name]="'float' + t.id" [(ngModel)]="floats[t.id]" placeholder="النقدية الافتتاحية" aria-label="النقدية الافتتاحية">
                     <button class="ds-btn ds-primary" type="button" [disabled]="busy() || !t.isActive" (click)="open(t)">فتح وردية</button>
                   }
@@ -85,8 +86,8 @@ interface ShiftRow {
           @for (s of closed(); track s.id) {
             <tr>
               <td data-label="الخزنة">{{ s.tillName }}</td>
-              <td data-label="الفتح">{{ s.openedBy }}<div class="muted small">{{ s.openedAt | slice:0:16 }}</div></td>
-              <td data-label="الإغلاق">{{ s.closedBy }}<div class="muted small">{{ s.closedAt | slice:0:16 }}</div></td>
+              <td data-label="الفتح">{{ s.openedBy }}<div class="muted small"><span class="shift-time" dir="ltr">{{ s.openedAt | date:'dd/MM HH:mm' }}</span></div></td>
+              <td data-label="الإغلاق">{{ s.closedBy }}<div class="muted small"><span class="shift-time" dir="ltr">{{ s.closedAt | date:'dd/MM HH:mm' }}</span></div></td>
               <td data-label="الافتتاحي" class="num">{{ s.openingFloat | number:'1.2-2' }}</td>
               <td data-label="نقدي" class="num">{{ s.cashSales | number:'1.2-2' }}</td>
               <td data-label="المتوقع" class="num">{{ s.expectedCash | number:'1.2-2' }}</td>

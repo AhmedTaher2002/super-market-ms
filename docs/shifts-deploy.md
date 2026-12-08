@@ -112,3 +112,6 @@ The widest index key here is `[TillId], [Status]` = 4 + 900 bytes, well inside t
 - A sale with no `tillId` still succeeds and is counted in no drawer.
 - Fresh install: the startup seeder now creates the default warehouse, so a new shop's first sale works. Before that
   fix it failed with "Sequence contains no elements".
+- The screen itself was checked at 1440 and 390 wide: times render in the device's local time (not raw UTC), the
+  bidi-safe spans keep the date from being scrambled inside Arabic text, and the action inputs and buttons wrap
+  instead of being clipped on a phone.
