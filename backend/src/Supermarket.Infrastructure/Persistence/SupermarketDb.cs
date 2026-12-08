@@ -38,6 +38,8 @@ public class SupermarketDb(DbContextOptions<SupermarketDb> options) : DbContext(
     public DbSet<GoodsReceipt> GoodsReceipts => Set<GoodsReceipt>();
     public DbSet<GoodsReceiptLine> GoodsReceiptLines => Set<GoodsReceiptLine>();
     public DbSet<StockOnHand> StockOnHands => Set<StockOnHand>();
+    public DbSet<Sale> Sales => Set<Sale>();
+    public DbSet<SaleLine> SaleLines => Set<SaleLine>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -100,6 +102,26 @@ public class SupermarketDb(DbContextOptions<SupermarketDb> options) : DbContext(
         {
             e.Property(x => x.Quantity).HasPrecision(18, 4);
             e.Property(x => x.UnitCost).HasPrecision(18, 4);
+        });
+        b.Entity<Sale>(e =>
+        {
+            e.HasIndex(x => x.Number).IsUnique();
+            e.HasIndex(x => x.SoldAt);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(x => x.SaleId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.Subtotal).HasPrecision(18, 4);
+            e.Property(x => x.Discount).HasPrecision(18, 4);
+            e.Property(x => x.Total).HasPrecision(18, 4);
+            e.Property(x => x.Paid).HasPrecision(18, 4);
+            e.Property(x => x.Change).HasPrecision(18, 4);
+            e.Property(x => x.PaymentMethod).HasMaxLength(16);
+        });
+        b.Entity<SaleLine>(e =>
+        {
+            e.Property(x => x.Quantity).HasPrecision(18, 4);
+            e.Property(x => x.UnitPrice).HasPrecision(18, 4);
+            e.Property(x => x.Discount).HasPrecision(18, 4);
+            e.Property(x => x.LineTotal).HasPrecision(18, 4);
+            e.HasIndex(x => x.SaleId);
         });
         b.Entity<StockOnHand>(e =>
         {

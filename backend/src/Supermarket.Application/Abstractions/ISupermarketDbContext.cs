@@ -29,5 +29,7 @@ public interface ISupermarketDbContext
     DbSet<GoodsReceipt> GoodsReceipts { get; }
     DbSet<GoodsReceiptLine> GoodsReceiptLines { get; }
     DbSet<StockOnHand> StockOnHands { get; }
+    DbSet<Sale> Sales { get; }
+    DbSet<SaleLine> SaleLines { get; }
     Task<int> SaveChangesAsync(CancellationToken ct = default);
 }
