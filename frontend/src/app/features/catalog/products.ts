@@ -1,7 +1,8 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Api } from '../../core/api';
+import { AuthService } from '../../core/auth.service';
 
 interface ProductRow { id: number; sku: string; name: string; categoryId?: number | null; unit: string; basePrice: number; cost: number; isWeighed: boolean }
 interface ProductsResponse { total: number; page: number; size: number; rows: ProductRow[] }
@@ -17,6 +18,11 @@ const UNITS = [['piece', 'قطعة'], ['kg', 'كيلو'], ['gram', 'جرام'], 
       <header class="page-head">
         <h1>المنتجات</h1>
         <span class="muted num">{{ data()?.total ?? 0 }} منتج</span>
+        @if (canLoad()) {
+          <button class="ds-btn ds-secondary" type="button" [disabled]="busy()" (click)="loadCatalogue()">
+            تحميل الكتالوج الافتراضي
+          </button>
+        }
       </header>
       @if (error()) { <p class="ds-error">{{ error() }}</p> }
       @if (notice()) { <p class="notice">{{ notice() }}</p> }
@@ -82,6 +88,8 @@ const UNITS = [['piece', 'قطعة'], ['kg', 'كيلو'], ['gram', 'جرام'], 
 })
 export class ProductsPage {
   private api = inject(Api);
+  private auth = inject(AuthService);
+  readonly canLoad = computed(() => this.auth.isSuperAdmin() || this.auth.isOwner() || this.auth.can('products.import'));
   readonly units = UNITS;
   readonly data = signal<ProductsResponse | null>(null);
   readonly categories = signal<CategoryRow[]>([]);
@@ -120,6 +128,15 @@ export class ProductsPage {
     }).subscribe({
       next: () => { this.busy.set(false); this.notice.set('تمت إضافة المنتج.'); this.sku = ''; this.name = ''; this.basePrice = 0; this.cost = 0; this.isWeighed = false; this.load(); },
       error: (e) => { this.busy.set(false); this.error.set(e?.error?.detail ?? e?.error?.title ?? 'تعذر إضافة المنتج.'); }
+    });
+  }
+
+  loadCatalogue() {
+    if (!confirm('سيتم إضافة منتجات الكتالوج الافتراضي غير الموجودة عندك. المنتجات التي لديك لن تتغير. هل تريد المتابعة؟')) return;
+    this.busy.set(true); this.error.set(''); this.notice.set('');
+    this.api.post<{ added: number; skipped: number; message: string }>('/catalog/default', {}).subscribe({
+      next: (r) => { this.busy.set(false); this.notice.set(r.message); this.load(); this.loadCategories(); },
+      error: (e) => { this.busy.set(false); this.error.set(e?.error?.detail ?? e?.error?.title ?? 'تعذر تحميل الكتالوج الافتراضي.'); }
     });
   }
 
