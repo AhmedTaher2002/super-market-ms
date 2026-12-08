@@ -108,9 +108,12 @@ public class SalesController(SupermarketDb db, ICurrentUser me) : ControllerBase
         }
 
         var seq = await db.Sales.CountAsync() + 1;
+        var soldAt = DateTimeOffset.UtcNow;
         var sale = new Sale
         {
-            Number = $"S-{DateTime.UtcNow:yyyyMMdd}-{seq:D4}",
+            Number = $"S-{soldAt:yyyyMMdd}-{seq:D4}",
+            SoldAt = soldAt,
+            SoldAtUnix = soldAt.ToUnixTimeSeconds(),
             CustomerId = req.CustomerId,
             CashierName = me.Username,
             Subtotal = Math.Round(subtotal, 2),
@@ -130,6 +133,15 @@ public class SalesController(SupermarketDb db, ICurrentUser me) : ControllerBase
             {
                 stock.Quantity -= line.Quantity;
                 stock.UpdatedAt = DateTimeOffset.UtcNow;
+                db.StockMovements.Add(new StockMovement
+                {
+                    ProductId = line.ProductId,
+                    Kind = StockMovementKinds.Sale,
+                    QuantityDelta = -line.Quantity,
+                    QuantityAfter = stock.Quantity,
+                    Reference = sale.Number,
+                    CreatedBy = me.Username
+                });
             }
         }
 

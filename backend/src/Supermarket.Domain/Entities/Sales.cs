@@ -12,6 +12,9 @@ public class Sale
     public int Id { get; set; }
     public string Number { get; set; } = "";
     public DateTimeOffset SoldAt { get; set; } = DateTimeOffset.UtcNow;
+
+    /// <summary>SoldAt as Unix seconds. Reports filter and group on this because it is indexable and comparable on every provider.</summary>
+    public long SoldAtUnix { get; set; }
     public int? CustomerId { get; set; }
     public string? CashierName { get; set; }
     public decimal Subtotal { get; set; }

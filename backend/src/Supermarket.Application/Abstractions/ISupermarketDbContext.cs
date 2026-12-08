@@ -31,5 +31,6 @@ public interface ISupermarketDbContext
     DbSet<StockOnHand> StockOnHands { get; }
     DbSet<Sale> Sales { get; }
     DbSet<SaleLine> SaleLines { get; }
+    DbSet<StockMovement> StockMovements { get; }
     Task<int> SaveChangesAsync(CancellationToken ct = default);
 }

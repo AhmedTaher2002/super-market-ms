@@ -40,6 +40,7 @@ public class SupermarketDb(DbContextOptions<SupermarketDb> options) : DbContext(
     public DbSet<StockOnHand> StockOnHands => Set<StockOnHand>();
     public DbSet<Sale> Sales => Set<Sale>();
     public DbSet<SaleLine> SaleLines => Set<SaleLine>();
+    public DbSet<StockMovement> StockMovements => Set<StockMovement>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -103,10 +104,18 @@ public class SupermarketDb(DbContextOptions<SupermarketDb> options) : DbContext(
             e.Property(x => x.Quantity).HasPrecision(18, 4);
             e.Property(x => x.UnitCost).HasPrecision(18, 4);
         });
+        b.Entity<StockMovement>(e =>
+        {
+            e.HasIndex(x => new { x.ProductId, x.CreatedAt });
+            e.Property(x => x.QuantityDelta).HasPrecision(18, 4);
+            e.Property(x => x.QuantityAfter).HasPrecision(18, 4);
+            e.Property(x => x.Kind).HasMaxLength(16);
+        });
         b.Entity<Sale>(e =>
         {
             e.HasIndex(x => x.Number).IsUnique();
             e.HasIndex(x => x.SoldAt);
+            e.HasIndex(x => x.SoldAtUnix);
             e.HasMany(x => x.Lines).WithOne().HasForeignKey(x => x.SaleId).OnDelete(DeleteBehavior.Cascade);
             e.Property(x => x.Subtotal).HasPrecision(18, 4);
             e.Property(x => x.Discount).HasPrecision(18, 4);

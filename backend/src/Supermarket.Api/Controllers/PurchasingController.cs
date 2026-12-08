@@ -147,7 +147,8 @@ public class PurchasingController(SupermarketDb db, ICurrentUser me) : Controlle
             var stock = await db.StockOnHands.FirstOrDefaultAsync(s => s.ProductId == line.ProductId);
             if (stock is null)
             {
-                db.StockOnHands.Add(new StockOnHand { ProductId = line.ProductId, Quantity = line.Quantity, LastCost = line.UnitCost });
+                stock = new StockOnHand { ProductId = line.ProductId, Quantity = line.Quantity, LastCost = line.UnitCost };
+                db.StockOnHands.Add(stock);
             }
             else
             {
@@ -155,6 +156,16 @@ public class PurchasingController(SupermarketDb db, ICurrentUser me) : Controlle
                 if (line.UnitCost > 0) stock.LastCost = line.UnitCost;
                 stock.UpdatedAt = DateTimeOffset.UtcNow;
             }
+
+            db.StockMovements.Add(new StockMovement
+            {
+                ProductId = line.ProductId,
+                Kind = StockMovementKinds.Receipt,
+                QuantityDelta = line.Quantity,
+                QuantityAfter = stock.Quantity,
+                Reference = receipt.Number,
+                CreatedBy = me.Username
+            });
 
             var product = await db.Products.FirstOrDefaultAsync(p => p.Id == line.ProductId);
             if (product is not null && line.UnitCost > 0) product.Cost = line.UnitCost;
