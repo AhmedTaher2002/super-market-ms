@@ -32,19 +32,19 @@ The demo at the end of Phase 2 is a real, empty shell: login, permissions, backu
 
 ## 3. Phases 3 to 10
 
-### Phase 3. Products, units, barcodes, warehouses, stock (8 days)
+### Phase 3. Products, units, barcodes, warehouses, stock (9 days)
 
 Slices: catalog and categories, units and conversion, barcodes and internal generation, label printing model, warehouses, balances and ledger, batches and FEFO, transfers with the four states, counts and adjustments, catalog import and export.
 
 Exit: the end-to-end scenario of the business prompt runs from a script against the API: create a product, attach a manufacturer barcode, receive 100 units, generate an internal barcode, print a label, scan it, check the balance and the movement ledger, run a transfer and a count, and verify that every quantity can be explained by movements.
 
-### Phase 4. POS and selling (12 days)
+### Phase 4. POS and selling (20 days)
 
 Slices: pricing engine with the precedence tests, tax and rounding, the checkout transaction, sessions and cashboxes, payments and mixed payment, returns and cancellation, suspended sales, credit sales, the WPF client shell with scanner capture and keyboard shortcuts, receipt rendering with Arabic, offline journal.
 
 Exit: a cashier sells retail and wholesale on a real terminal, prints a receipt in Arabic, returns two units, closes a session with a variance, and the dashboard, stock and journal agree with each other.
 
-### Phase 5. Purchasing and finance (10 days)
+### Phase 5. Purchasing and finance (12 days)
 
 Slices: suppliers, purchase orders, goods receipt with batches and landed cost, purchase invoices, purchase returns, supplier payments, the general ledger and posting service, expenses, customer payments and statements, financial reports.
 
@@ -56,7 +56,7 @@ Slices: every business screen, dashboards per area, the global help panels, repo
 
 Exit: an owner can run the business from the browser without touching the database, and every screen has its empty, loading and error states.
 
-### Phase 7. Offline architecture (6 days)
+### Phase 7. Offline architecture (7 days)
 
 Slices: terminal reservations, snapshot sync, shadow mode in the client, the outbox, the reconciliation handler and conflict screen, crash recovery.
 
@@ -68,7 +68,7 @@ Slices: receipt printers, label printers, drawer, scale barcode formats, live sc
 
 Exit: each device prints or reads on the owner's real hardware, with a sample of each label and receipt kept in the repo as evidence. Anything not tested on real hardware is reported as untested, not as working.
 
-### Phase 9. Reports and analytics (5 days)
+### Phase 9. Reports and analytics (6 days)
 
 Slices: the sales, inventory and finance report set, drill-down, exports, scheduled rollups, the slow and fast mover analysis.
 
@@ -163,3 +163,22 @@ Exit: an install on a clean machine from the installer, a restore of a real back
 - Hardware integration without the hardware.
 - Tax Authority compliance before the adapter is built and accepted.
 - A specific completion date. The phase order and sizes are honest; a calendar promise would not be.
+
+## 9. Revision R1: what the review added, and the new phase totals
+
+The independent review found seven blocking design defects. Each one lands in a phase, and the days below are the cost of doing it properly rather than later.
+
+| Change | Phase | Days |
+| --- | --- | --- |
+| Scale barcode parsing built with selling (`ScaleBarcodeFormats`, prefix-first resolve, tolerance, tare) - the parser moves out of Phase 8; only the live scale hardware stays there | 4 | +4 |
+| Oversight report, reason codes, per-role limits and approvals | 4 | +2 |
+| No-receipt returns as a second path, with store credit | 4 | +1 |
+| Counts on a live floor: snapshot, movement replay, counted-lines-only adjustment | 4 | +1 |
+| Cash handling: rounding to a rounding account, blind count, X report, crashed-session recovery | 4 | +2 |
+| Tax per product category plus the written inclusive formula | 4 | +1 |
+| Arabic-normalized search column, index, and the same normalization in the terminal index | 3 | +1 |
+| `SupplierProducts`, over-receipt tolerance, unexpected lines, receiving variance report | 5 | +2 |
+| Shadow mode rebuilt on one shared pool per warehouse, phased after a full online cycle | 7 | +1 |
+| E-receipt adapter with transmission state and batch upload after an outage | 9 | +1 |
+
+New phase totals: Phase 3 **9** days, Phase 4 **20**, Phase 5 **12**, Phase 6 7, Phase 7 **7**, Phase 8 5, Phase 9 **6**, Phase 10 6. Phase 2 stays 26 days as built. Total delivery is now **98 working days** of build time, roughly 20 weeks at five days a week, before the owner's hardware lead time in Phase 8.

@@ -300,3 +300,81 @@ Decided by the owner on 2026-12-08: **option 1, SQL Server Express with a yearly
 - No event sourcing. The append-only movement and journal tables give the same audit value for a fraction of the complexity.
 - No soft delete on documents, so a report can never silently miss a row.
 - No rounding helper scattered through the code: one `Money` value object in the Domain owns rounding, and the database stores what it produced.
+
+## 12. Tables added in revision R1
+
+Added after independent review. Every table keeps the conventions of sections 1 and 2: PascalCase, integer identity keys, `rowversion` on mutable rows, `CreatedAt`/`CreatedBy`, no soft delete except where stated.
+
+### 12.1 ScaleBarcodeFormats
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| Id | int PK | |
+| StoreId | int FK | Scales differ per store, and one store may run two brands |
+| Name | nvarchar(80) | Arabic label of the format, for the settings screen |
+| Prefix | nvarchar(4) | Routing key, indexed. Checked before the unique barcode lookup |
+| PluLength | int | Digits that make up the product code |
+| WeightDigits | int | Digits carrying the weight or price, 0 when absent |
+| PriceDigits | int | Digits carrying the label price, 0 when absent |
+| WeightDivisor | int | 1000 for grams, 100 for a two-decimal format |
+| CheckDigitRule | nvarchar(20) | `none`, `ean13`, `mod10` |
+| IsEnabled | bit | |
+| SampleVerifiedAt | datetimeoffset NULL | Set only when a real sample label validated the format |
+
+Index: unique `(StoreId, Prefix)`.
+
+### 12.2 SupplierProducts
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| Id | int PK | |
+| SupplierId | int FK | |
+| ProductId | int FK | |
+| SupplierItemCode | nvarchar(60) | Their code, indexed |
+| SupplierBarcode | nvarchar(60) NULL | The case barcode on the carton, indexed, unique per supplier |
+| PackSize | decimal(18,4) | How many base units their case holds |
+| LastPrice | decimal(18,4) NULL | Last purchase price, for comparison only |
+
+Index: unique `(SupplierId, SupplierItemCode)`; index `(SupplierId, SupplierBarcode)` filtered where the barcode is not null. Without this table every invoice line is a manual lookup and a case barcode cannot be scanned.
+
+### 12.3 ReasonCodes
+
+`Id`, `Code` (nvarchar 30, unique), `LabelAr`, `Area` (override, discount, refund, no-sale, receiving), `IsActive`. Seeded with a starter list; the owner can add codes but cannot delete one that is referenced.
+
+### 12.4 OversightEntries
+
+`Id`, `BusinessDate`, `CashierUserId`, `Kind` (post-sale void, no-receipt refund, price override, discount, no-sale open, session variance), `DocumentType`, `DocumentId`, `Amount`, `ReasonCodeId NULL`, `ApprovedByUserId NULL`, `CreatedAt`. Index `(BusinessDate, CashierUserId)` and `(Kind, BusinessDate)`. Append-only: no update or delete path in the API, and the row participates in the audit chain.
+
+### 12.5 SalesReturnPayments
+
+Mirrors `SalesPayments`: `Id`, `SalesReturnId`, `Method` (cash, card, credit, store credit), `Amount`, `Reference NULL`, `CreatedAt`. Together the rows must equal the return total, asserted by a constraint-level check in the service and a test.
+
+### 12.6 Stock count snapshot and movements
+
+`StockCounts` gains `SnapshotAt` and `FreezeWarehouse bit`. Two new tables carry the replay: `StockCountSnapshotLines` (count id, product, batch, warehouse, quantity at snapshot) and `StockCountMovements` (count id, movement reference, product, batch, signed quantity, occurred at). The variance is counted quantity minus (snapshot plus movements after the snapshot), computed per line and stored with the count when it is approved. Only counted lines produce an adjustment.
+
+### 12.7 Columns added to existing tables
+
+| Table | Column | Why |
+| --- | --- | --- |
+| Products | `TaxCategoryId` | Tax per product category, so a schedule-taxed good carries its own rate |
+| Products | `TareWeightGrams` | Packaging weight for weighed goods |
+| Products | `SearchNameNormalized` | Arabic-normalized name (alef, yeh, teh marbuta, diacritics, tatweel removed) |
+| Products | `SearchCodeNormalized` | Normalized SKU and barcode text for the same search |
+| InvoiceLines, SalesReturnLines | `BusinessDate` | Denormalized so reporting never joins for the day |
+| InvoiceLines, SalesReturnLines | `WarehouseId` | Denormalized for the same reason |
+| InvoiceLines | `ScaleFormatId NULL`, `GrossWeightGrams`, `TareWeightGrams`, `LabelPrice` | A weighed line records how it was read and what the label claimed |
+| CashSessions | `RecoveredByUserId NULL`, `RecoveredAt NULL`, `IsRecovered` | The crashed-terminal rule |
+| Batches | `MarkdownPercent NULL`, `MarkdownFrom NULL` | Near-expiry markdown |
+
+### 12.8 Indexes that carry the measured paths
+
+| Index | Serves |
+| --- | --- |
+| `ProductBarcodes (Value)` unique | Ordinary scan resolve, single-row seek |
+| `Products (SearchNameNormalized)` and a full-text index on the same column | Typed Arabic search on the POS and the dashboard |
+| `SupplierProducts (SupplierId, SupplierBarcode)` | Case barcode at receiving |
+| `InvoiceLines (BusinessDate, WarehouseId, ProductId)` | Daily sales and margin reports without a join to the invoice header |
+| `OversightEntries (BusinessDate, CashierUserId)` | The per-cashier oversight report |
+
+The barcode path is a prefix check against the small `ScaleBarcodeFormats` table followed, for ordinary labels, by one unique seek. That is the path measured in Phase 4 and reported with hardware and dataset size, not asserted.

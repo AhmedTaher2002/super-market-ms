@@ -330,3 +330,42 @@ Response `201`:
 - No GraphQL and no RPC-style endpoints. The reporting needs are served by a small number of typed report endpoints.
 - No public API for third parties in the first release. If wholesale customers ever need ordering, that is a separate, authenticated surface with its own scope.
 - No file uploads except product images and import files, both size-limited and type-checked.
+
+## 6. Revision R1: contracts that changed
+
+### 6.1 Barcode resolve (supersedes 3.2)
+
+`POST /api/v1/pos/resolve` — the branch order is now explicit and the prefix check comes first.
+
+```
+1. read the scanned value
+2. if a length-and-prefix match hits an enabled ScaleBarcodeFormats row for this store:
+      parse PLU, weight or price digits, check digit
+      return { kind: "scale", formatId, plu, productId, weightGrams, labelPrice }
+      - unknown PLU, or a PLU whose product is not sold by weight -> 422 scale_plu_unmapped
+3. else look up ProductBarcodes.Value (unique seek)
+      hit  -> { kind: "barcode", productId, unitId, quantity }
+4. else 404 barcode_not_found
+```
+
+The response also carries `taxCategoryId` and `price`, so the terminal does not compute either. A scale label is never inserted into `ProductBarcodes`, because its value changes with every pack.
+
+### 6.2 Scale formats (new, Phase 4)
+
+`GET/POST/PUT /api/v1/scale-formats` — CRUD over `ScaleBarcodeFormats`, per store, with `POST /api/v1/scale-formats/{id}/validate` accepting a sample label string and returning the parsed result without enabling the format.
+
+### 6.3 Returns (extended, Phase 4)
+
+| Endpoint | Notes |
+| --- | --- |
+| `POST /api/v1/sales-returns` | Path A, with the original invoice reference |
+| `POST /api/v1/sales-returns/no-receipt` | Path B: item, quantity, pricing rule applied, `reasonCodeId`, tender (`cash` or `store-credit`), supervisor approval token when above the role limit |
+| `GET /api/v1/sales-returns/{id}` | Returns the tender breakdown from `SalesReturnPayments` |
+
+### 6.4 Oversight (new, Phase 4)
+
+`GET /api/v1/oversight/daily?date=&cashierId=` returns the ranked rows with their documents; `GET /api/v1/reason-codes` and `POST /api/v1/reason-codes` manage the list. Reason codes are required parameters on override, above-limit discount, no-receipt refund and no-sale open, and a missing code is a 422 `reason_required`, not a warning.
+
+### 6.5 Counts, receiving, cash (extended)
+
+`POST /api/v1/stock-counts` takes `freezeWarehouse` and records `snapshotAt`; `GET /api/v1/stock-counts/{id}/variance` returns snapshot, movements and counted quantity per line. Receiving accepts `unexpectedLines` and `overReceiptReason`, refusing above tolerance without a permission. `POST /api/v1/cash-sessions/{id}/x-report` prints without closing, `POST /api/v1/cash-sessions/{id}/recover` closes a crashed session as a supervisor. `GET /api/v1/reports/cash-movements` replaces the cash flow statement.

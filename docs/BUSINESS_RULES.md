@@ -29,11 +29,20 @@ Resolved by one engine, in this order. The first rule that applies wins, and the
 | 2 | BR-P-2 | Active promotion for the product or its category, if the sales type allows promotions | 20% off dairy this week |
 | 3 | BR-P-3 | Customer-specific price for the product and unit | VIP customer price 28.00 |
 | 4 | BR-P-4 | The customer's price list price for the product and unit | Wholesale list 29.75 |
-| 5 | BR-P-5 | Quantity tier that the line quantity reaches, for the applicable sales type | 60+ pieces at 9.00 |
-| 6 | BR-P-6 | The sales type's default price on the unit (wholesale, semi-wholesale, retail) | Retail 32.50 |
-| 7 | BR-P-7 | The product unit's default price | 32.50 |
-| 8 | BR-P-8 | The product's base price converted to the selling unit by the factor | base 1.00 per piece, carton of 24 = 24.00 |
-| 9 | BR-P-9 | No price found: the line is refused with `price_missing`, never sold at zero | A new product with no price |
+| 5 | BR-P-6 | The sales type's default price on the unit (wholesale, semi-wholesale, retail) | Retail 32.50 |
+| 6 | BR-P-7 | The product unit's default price | 32.50 |
+| 7 | BR-P-8 | The product's base price converted to the selling unit by the factor | base 1.00 per piece, carton of 24 = 24.00 |
+| 8 | BR-P-9 | No price found: the line is refused with `price_missing`, never sold at zero | A new product with no price |
+
+**BR-P-5 (revised in R1): a quantity tier is a reduction applied to the base price, not a competing source of price.** Corrected after independent review, which found the old ordering made tiers unreachable: a wholesale customer on a 55.00 list with a 50.00 tier from 10 cartons was charged 55.00.
+
+The engine first picks the base price with rules 1 to 8. Then, for the applicable sales type, it looks for the highest tier whose minimum quantity the line reaches, and that tier price replaces the base **when it is lower than the base**. A tier never raises a price above the base, and a customer-specific price (BR-P-3) beats a tier because it is an explicit agreement, while a price list is the base that tiers are meant to discount.
+
+| Tier outcome | Result |
+| --- | --- |
+| Tier price below base | Tier price applies, and the line records both the base and the tier that replaced it |
+| Tier price equal to or above base | Base price applies, and the tier is recorded as not applied |
+| No tier reached | Base price applies |
 
 Notes:
 
@@ -41,7 +50,7 @@ Notes:
 - A promotion never applies to wholesale unless the promotion says so.
 - Changing a price list never changes an issued invoice or a completed return.
 - Discounts: a line or invoice discount reduces the line net before tax. The permission `sales.discount-approve` is required above the configured limit (default 5%), and every discount is attributed to a user in the audit log.
-- Worked example: 20 cartons of water, carton factor 24, wholesale customer with a list price of 55.00 per carton and a tier of 50.00 from 10 cartons. The list price wins (BR-P-4 before BR-P-5), so the line is 20 x 55.00 = 1,100.00, and the tier does not apply because the list is more specific. If the customer had no list, the tier would apply.
+- Worked example (corrected in R1): 20 cartons of water, carton factor 24, wholesale customer with a list price of 55.00 per carton and a tier of 50.00 from 10 cartons. The list sets the base at 55.00 (BR-P-4). The line quantity of 20 cartons reaches the 10-carton tier, and 50.00 is below the base, so the tier applies: 20 x 50.00 = 1,000.00, not 1,100.00. Had the tier been 57.00, the base 55.00 would have stood. A customer-specific price of 48.00 (BR-P-3) would have beaten both, and no tier would apply over an explicit customer price.
 
 ## 3. Tax and rounding
 
@@ -223,3 +232,27 @@ Every report states its period, filters, and the definitions above on the page, 
 | D-10 | Terminals and warehouses now, and expected in two years | Sizes the server and the load tests |
 | D-11 | Semi-wholesale: a real price level with its own rules, or wholesale with a different discount | Blocks the pricing matrix |
 | D-12 | Refund policy: original method only, or cash allowed with approval | Blocks returns |
+
+## 15. Rules added in revision R1
+
+Added after independent review. Each entry names what it corrects.
+
+| Id | Rule | Corrects |
+| --- | --- | --- |
+| BR-T-8 | Tax-inclusive arithmetic is written out, not implied: `tax = gross - round(gross / (1 + rate), 2)`, `net = gross - tax`. The division result is rounded once per line, and the line total, net and tax are stored so no later reader recomputes them. | BR-T-1/BR-T-6 left the inclusive path to the implementer |
+| BR-T-9 | Tax is chosen per product tax category, so a schedule-taxed line carries its own rate while the standard line carries 14%. Nothing in the design may assume one rate for the invoice. | A single company-wide rate was implied |
+| BR-B-1 | Expiry boundary: a batch is sellable through the last day of its expiry month when the label carries month and year only, and through the stated day when a day is printed. At 00:00 of the following day it is expired. | No boundary was defined |
+| BR-B-2 | Near-expiry markdown: inside the configured warning window (default 30 days) a batch is flagged and may take a markdown price, which is a promotion of its own kind and is recorded with the batch. Expired stock cannot be sold, discounted or returned to sellable stock. | No markdown path existed |
+| BR-B-3 | A receipt is refused when the goods' expiry is already past, or when the receipt date is earlier than the batch's manufacture date. | Receiving accepted anything |
+| BR-C-1 | Cash rounding: the rounded total and the difference appear before payment, apply to cash tender only, and post to the rounding account, never to sales or to tax. Card and credit payments are never rounded. | Rounding was undefined |
+| BR-C-2 | Blind count: at close the expected cash is hidden from the cashier until the counted amount is submitted. The variance, and any decision about it, is supervisor-only. An X report may be printed mid-shift without closing. | The count was not blind and had no mid-shift report |
+| BR-C-3 | A crashed terminal's session stays open and is closed by a supervisor as recovered, using the movements up to the last heartbeat, with a cash count. It is never resumed silently by the reconnecting terminal. | No rule for a crashed session |
+| BR-R-1 | No-receipt return prices at current retail, or at the lowest recent selling price inside the configured window. It needs a permission, a reason code, and cash or store credit inside the role's limit; a supervisor above it. It writes an oversight row. | Only the with-receipt path existed |
+| BR-R-2 | Reason codes are mandatory on a manual price override, a discount above the role limit, a no-receipt refund and a no-sale drawer open. Limits are per role, not global. | No reason codes, no thresholds |
+| BR-W-1 | Floor replenishment is one step: moving stock from the back room to the shop shelf inside the same site posts immediately, by a permission holder, without a second approver. The four-state transfer workflow stays for moves between separate sites. | Every replenishment needed an approver |
+| BR-W-2 | Shadow mode uses one reservation pool per warehouse, not a per-terminal percentage, released on heartbeat expiry. 15% per terminal across 12 terminals was 180% of on-hand. Shadow mode is phased after the shop has run online. | The reservation arithmetic did not add up |
+| BR-F-1 | The cash flow statement is dropped as a financial statement. What the system produces is a **cash movement report**: opening balance, cash in, cash out, closing balance per cashbox and per day, with the documents behind each line. | A statement the system cannot honestly produce |
+| BR-S-1 | BusinessDate and WarehouseId are denormalized onto invoice and invoice-return lines, so a report never has to join three tables to know which day and which store a line belongs to. | Reporting joins were fragile |
+| BR-S-2 | Mixed-tender refunds are representable: `SalesReturnPayments` mirrors `SalesPayments`, so a refund can be part cash, part card, part store credit. | Refunds assumed one method |
+| BR-S-3 | Product search matches on an Arabic-normalized column (alef forms, yeh, teh marbuta, diacritics, tatweel removed) with its own index, and the terminal's local index applies the same normalization, so a search typed without hamza finds the product on both sides. | Arabic search was not specified |
+

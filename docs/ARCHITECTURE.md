@@ -130,7 +130,7 @@ It is not "each terminal keeps selling and we sort it out later". That is how st
 
 ### 7.2 Lease protocol
 
-1. While online, each terminal maintains a heartbeat (every 20 s). On each heartbeat the server refreshes a **stock reservation** for that terminal: for the products that move in that warehouse, the terminal is granted a reserved quantity (default 15% of on-hand, capped by configuration), deducted from the sellable balance in the central database.
+1. While online, each terminal maintains a heartbeat (every 20 s). Reservations are **one shared pool per warehouse**, corrected in R1: the pool is a configured share of on-hand for the warehouse as a whole, and a terminal claims from it on demand and holds its claim only while its heartbeat is live. A per-terminal percentage never multiplied out, because 15% across 12 terminals was 180% of on-hand. Expired claims return to the pool on heartbeat expiry, and the sellable balance in the central database is what the pool draws from.
 2. The terminal mirrors into its local SQLite database: product id, names, unit list with factors, barcodes, resolved prices per sales type, tax category, and the reserved quantity. This snapshot is versioned; a new version replaces it whole.
 3. When the heartbeat fails for 60 s, the terminal enters shadow mode (if the owner enabled it) and shows a persistent banner with the time since the last sync.
 4. In shadow mode the terminal sells only from its reservation, at snapshot prices. Tax and totals are computed with the same rules compiled into the shared library, and the line is written to a local outbox with an idempotency key and a terminal-local invoice number (`T03-000123`, from a range the server granted to that terminal).
@@ -283,3 +283,12 @@ Serilog structured logs (no secrets, no bodies), a correlation id on every reque
 | WPF verification gap | UI cannot be checked here | Windows CI build and tests, plus owner-side screenshots and a hardware checklist |
 | Scope size | 10 phases is months, not days | Phase order with usable milestones, and a live demo at the end of Phase 2 |
 | SQL Server Express 10 GB cap | Long-term growth | Archive policy and monitoring from the start; alternative engine documented in `DATABASE_DESIGN.md` section 12 |
+
+## 18. Corrections made in revision R1
+
+| Contradiction | Resolution |
+| --- | --- |
+| Architecture rule 1 ("one pricing engine, no client computes a price") versus shadow mode computing prices offline | Rule 1 governs where price logic lives, not where it runs. The shadow terminal runs the **same** pricing engine compiled into the client, from the same rule set it downloaded, and the server recomputes every price on reconciliation; a difference is a defect, not a rounding allowance. The client never owns a second implementation, and the rule now says so explicitly. |
+| Dashboard rollup refresh interval stated two ways | One number: the pre-aggregated day rows refresh every 15 minutes (section 10). The other figure is withdrawn; the dashboard shows the time of the last rollup rather than implying a faster one. |
+| Per-terminal shadow reservations | One shared pool per warehouse, released on heartbeat expiry (section 7.2, corrected). Shadow mode is also phased after the shop has run online for a full cycle, so the first weeks are measured against real traffic. |
+| SRS role table giving the Owner the Super Admin surfaces; first-run creating the Owner | The Owner never sees the licence, seats, ceiling or platform settings. The setup wizard creates the Super Admin only, and the Super Admin creates the Owner (FR-LIC-8). |

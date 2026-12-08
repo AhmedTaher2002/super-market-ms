@@ -49,7 +49,7 @@ Roles are fixed by the owner. A user holds exactly one role. Fine-grained permis
 
 | Role | Main job | Typical access |
 | --- | --- | --- |
-| Owner | Owns the business and the installation | Everything, including the Super Admin surfaces |
+| Owner | Owns the business inside the installation | Every business screen and every report, capped by the permission ceiling the Super Admin sets. Never the Super Admin surfaces (licence, seat count, ceiling, platform settings): those belong to the vendor account above it |
 | Administrator | Runs the system day to day | Users, permissions, settings, backup, audit, all business screens |
 | General Manager | Watches the business | All reports, approvals, no user administration |
 | Accountant | Money | Finance, customer and supplier balances, expenses, reports; no stock edits |
@@ -67,6 +67,8 @@ The nine roles above belong to the supermarket. Above them sits one platform acc
 | --- | --- | --- | --- |
 | Platform | Super Admin | The vendor, Ahmed himself | Creates the Owner account, sets the seat count, decides which permissions the Owner may grant, reads platform settings and the licence state. Never sells, never touches stock, money or a customer |
 | Business | Owner, then the eight roles below it | The supermarket | Runs the business, inside the ceiling the Super Admin set |
+
+Fresh install: the setup wizard creates the Super Admin and nothing else, because the vendor installs the system. The Owner account is then created by the Super Admin (FR-LIC-8), and only after that can any business account exist. No business role, including the Owner, can be created before the Super Admin exists.
 
 The Super Admin is not a business role. It never appears on an invoice, a report or an approval, and the Owner cannot see, edit, disable or demote it. There is still one business per installation and no tenant column anywhere: the licensing layer adds seats and a permission ceiling, nothing else (FR-LIC-1 to FR-LIC-7).
 
@@ -260,6 +262,8 @@ Covered by FR-POS-7 and FR-PUR-5, with these extra rules: a return references it
 
 ### 5.15a Licensing (FR-LIC)
 
+**FR-LIC-8 (added in R1):** the Owner account is created by the Super Admin, and no business account of any kind can exist before it. This settles the first-run question: the setup wizard creates the Super Admin only.
+
 | Id | Requirement | Phase |
 | --- | --- | --- |
 | FR-LIC-1 | One Super Admin account exists per installation, created by the first-run setup, and it is the only account that can create, disable or replace the Owner. | 2 |
@@ -340,6 +344,88 @@ Follows the foundation prompt section 3 without reduction: two modes (engine-nat
 | FR-EG-3 | An e-receipt and e-invoice adapter isolated behind an interface, with submission status, accepted and rejected responses, retry, and reconciliation. | 10 |
 | FR-EG-4 | No claim of official compliance anywhere until the adapter is implemented and accepted by the Tax Authority. The documents and the UI say "not connected" until then. | 10 |
 | FR-EG-5 | An offline queue for submissions, because the Tax Authority needs internet and the shop may not have it at the moment of sale. | 10 |
+
+
+### 5.23 Weighed goods (FR-SCALE, revised)
+
+Added in revision R1 after independent review; supersedes the Phase column of section 5.6.
+
+| Id | Requirement | Phase |
+| --- | --- | --- |
+| FR-SCALE-5 | A scale label is never stored as a product barcode. It carries a different number per pack, so it cannot sit in a unique barcode column. The scale prefix is a routing key, not a product identifier. | 4 |
+| FR-SCALE-6 | `ScaleBarcodeFormats` holds, per store: prefix, PLU length, weight digits, price digits, weight divisor (grams or kilograms), embedded check-digit rule, and an enabled flag. Several formats coexist because scale brands differ, and a store may run two brands. | 4 |
+| FR-SCALE-7 | Resolve branches on prefix **before** the unique barcode lookup: a label whose prefix matches an enabled format returns `kind=scale` with `plu`, `productId`, `weightGrams`, `labelPrice` and the matched format id. A label whose prefix matches nothing falls through to the ordinary barcode path. | 4 |
+| FR-SCALE-8 | The scale parser (FR-SCALE-2) is built in Phase 4, with the selling flow, not in Phase 8. Phase 8 keeps only the live scale hardware and the sample-label validation against real labels (FR-SCALE-4). | 4 |
+| FR-SCALE-9 | A scale line prices as quantity (weight) times unit price. The label price is compared with the computed price; a difference beyond the configured tolerance (absolute amount or percentage, set per store) raises a supervisor prompt with a reason code, or is accepted silently inside tolerance. The decision is recorded on the line. | 4 |
+| FR-SCALE-10 | Tare weight is a product attribute (packaging weight) and is subtracted from the weighed quantity before pricing. A line records gross weight, tare and net weight. | 4 |
+| FR-SCALE-11 | A scale label with an unknown PLU, or a PLU that maps to a product that is not sold by weight, is refused with a clear message. It never falls back to a guessed product. | 4 |
+
+### 5.24 Returns, second path (FR-RET, revised)
+
+Supersedes the paragraph of section 5.14 and extends FR-POS-7.
+
+| Id | Requirement | Phase |
+| --- | --- | --- |
+| FR-RET-1 | Path A, with receipt: the return references its original invoice line, refunds the price actually paid, and reverses the exact tax and cost of that line. | 4 |
+| FR-RET-2 | Path B, without receipt, is a first-class path, because it is the common case in a supermarket. The cashier scans the item; the price is the current retail, or the lowest price the item sold at within a configured window, whichever the store policy says. | 4 |
+| FR-RET-3 | A no-receipt refund requires a permission, a reason code, and either store credit or cash inside a per-role cash limit. Above the limit it needs a supervisor. Every such refund writes an oversight entry (FR-OVS-1). | 4 |
+| FR-RET-4 | A no-receipt refund never exceeds the quantity that could plausibly have been sold: the system warns when the day's sold quantity for that product is below the refunded quantity. | 4 |
+| FR-RET-5 | Store credit is issued as a customer credit or a credit note with its own document number and expiry, and is redeemable at the POS. | 4 |
+
+### 5.25 Oversight and reason codes (FR-OVS)
+
+New in revision R1.
+
+| Id | Requirement | Phase |
+| --- | --- | --- |
+| FR-OVS-1 | An Oversight report per cashier per day: post-sale voids, refunds with no invoice, manual price overrides, discounts, no-sale drawer opens, and sessions closed with a variance. Ranked by value, each row drilling through to the source document. | 4 |
+| FR-OVS-2 | Reason codes are mandatory, chosen from a managed list, on: a manual price override, a discount above the role's limit, a no-receipt refund, and a no-sale drawer open. A reason code carries a code, an Arabic label, an active flag and the areas it may be used in. | 4 |
+| FR-OVS-3 | Limits are per role, not global: maximum override percentage, maximum discount percentage and amount, maximum no-receipt cash refund, maximum no-sale opens per shift. Exceeding a limit routes to a supervisor approval, which is itself audited. | 4 |
+| FR-OVS-4 | Every oversight row is immutable once written and is included in the audit chain. Nobody, including the Owner, can delete an oversight row through the API. | 4 |
+
+### 5.26 Physical counts on a live floor (FR-INV, revised)
+
+Supersedes the count rules of section 5.9.
+
+| Id | Requirement | Phase |
+| --- | --- | --- |
+| FR-INV-C1 | A count takes a stock snapshot at the moment it starts. Counting then proceeds while the shop keeps selling and receiving. | 4 |
+| FR-INV-C2 | Movements after the snapshot are replayed against the counted quantity, so the variance is counted quantity minus (snapshot plus movements after snapshot). Counting a live floor never requires closing it. | 4 |
+| FR-INV-C3 | Only counted lines adjust stock. An uncounted line is left untouched and reported as not counted; it never adjusts to zero. | 4 |
+| FR-INV-C4 | Freezing the warehouse is optional and reserved for a full count, chosen at start, and it is a flag on the session, not a requirement. | 4 |
+
+### 5.27 Receiving what the supplier delivered (FR-PUR, revised)
+
+Supersedes the receiving rules of section 5.10.
+
+| Id | Requirement | Phase |
+| --- | --- | --- |
+| FR-PUR-R1 | `SupplierProducts` maps supplier, the supplier's own item code, product and pack size. Without it every invoice line is a manual lookup and the case barcode on the carton cannot be scanned. | 5 |
+| FR-PUR-R2 | Over-receipt tolerance is set per supplier (percentage or absolute quantity). Inside tolerance the receipt posts; above it, a permission and a reason code are required. | 5 |
+| FR-PUR-R3 | Unexpected lines are allowed with a permission and a reason code: a product the order never had is received and flagged, never silently refused. | 5 |
+| FR-PUR-R4 | A receiving variance report shows, per receipt, ordered versus received versus accepted, the tolerance applied, and every unexpected line. | 5 |
+
+### 5.28 Tax categories and e-receipt transmission (FR-EG, revised)
+
+Extends section 5.22.
+
+| Id | Requirement | Phase |
+| --- | --- | --- |
+| FR-EG-1 | Tax is per product category, never one company-wide rate applied to every line. Standard VAT is 14% under Law 67/2016, but a schedule-taxed good carries its own treatment, so a product's tax category decides its rate and a line may legitimately differ from the line above it. | 4 |
+| FR-EG-2 | Tax-inclusive prices are the default: the line's tax is gross minus gross divided by (1 + rate), computed on the line total and rounded once per line, never per unit and never twice. | 5 |
+| FR-EG-3 | The e-receipt adapter keeps a transmission state per receipt: pending, sent, accepted, rejected, retry-scheduled. Issuing offline is allowed; transmission is due within 24 hours, and an outage is followed by a batch upload. Each outlet is registered on the platform as a POS. | 9 |
+| FR-EG-4 | The documents do not claim compliance. The adapter and its state exist so the switch can be turned on, and the question of whether this client falls inside a mandated phase is on the decision list for the owner or his accountant. | 9 |
+
+### 5.29 Cash handling (FR-CASH, revised)
+
+Extends section 5.12.
+
+| Id | Requirement | Phase |
+| --- | --- | --- |
+| FR-CASH-1 | Cash rounding applies to cash tender only. The rounded amount and the difference are shown before the payment is confirmed, and the difference posts to a rounding account, never to sales. | 4 |
+| FR-CASH-2 | The cash count at close is blind: the expected amount is hidden until the cashier submits the counted amount. The variance and any approval are supervisor-only. | 4 |
+| FR-CASH-3 | An X report (mid-shift, non-closing: sales, refunds, voids, drawer opens, expected cash) can be printed without closing the session. | 4 |
+| FR-CASH-4 | A crashed terminal leaves its session open. The rule: the session is recovered by a supervisor on the same terminal, which closes the orphaned session with the movements recorded up to the last heartbeat, flags it as recovered, and requires a cash count. A terminal that reconnects with a stale session never silently continues it. | 4 |
 
 ## 6. Non-functional requirements
 
