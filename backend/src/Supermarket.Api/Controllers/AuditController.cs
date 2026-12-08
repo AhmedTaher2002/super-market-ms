@@ -39,7 +39,7 @@ public class AuditController(SupermarketDb db) : ControllerBase
         var checkedCount = 0;
         foreach (var row in rows)
         {
-            var payload = $"{prev}|{row.UserId}|{row.Action}|{row.EntityType}|{row.EntityId}|{row.DetailsJson}|{row.CreatedAt:O}";
+            var payload = $"{prev}|{row.UserId}|{row.Action}|{row.EntityType}|{row.EntityId}|{row.Summary}|{row.DetailsJson}|{row.CreatedAt:O}";
             var expected = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(payload)));
             if (row.PrevHash != prev || row.Hash != expected)
                 return Ok(new { ok = false, brokenAtId = row.Id, checkedCount, total = rows.Count });

@@ -4,6 +4,7 @@
     <ProjectReference Include="../../src/Supermarket.Domain/Supermarket.Domain.csproj" />
     <ProjectReference Include="../../src/Supermarket.Application/Supermarket.Application.csproj" />
     <ProjectReference Include="../../src/Supermarket.Infrastructure/Supermarket.Infrastructure.csproj" />
+    <ProjectReference Include="../../src/Supermarket.Api/Supermarket.Api.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.*" />

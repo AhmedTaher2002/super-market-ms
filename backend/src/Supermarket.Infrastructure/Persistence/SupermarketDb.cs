@@ -106,7 +106,7 @@ public class SupermarketDb(DbContextOptions<SupermarketDb> options) : DbContext(
 
     private static string ComputeHash(string prev, AuditLog row)
     {
-        var payload = $"{prev}|{row.UserId}|{row.Action}|{row.EntityType}|{row.EntityId}|{row.DetailsJson}|{row.CreatedAt:O}";
+        var payload = $"{prev}|{row.UserId}|{row.Action}|{row.EntityType}|{row.EntityId}|{row.Summary}|{row.DetailsJson}|{row.CreatedAt:O}";
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(payload)));
     }
 }
