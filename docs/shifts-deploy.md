@@ -93,13 +93,15 @@ The widest index key here is `[TillId], [Status]` = 4 + 900 bytes, well inside t
    All three must be 0. If any is not, stop and report before writing anything.
 2. Publish: `dotnet publish -c Release -o /tmp/pubcost` from `backend/src/Supermarket.Api` after syncing the frontend
    build into `wwwroot` (the publish copies `wwwroot`, it does not build the frontend).
-3. Upload `app_offline.htm`, wait, upload the four `Supermarket*.dll` files and verify each remote size against local,
-   then upload `appsettings.Production.json` with `Database:AutoMigrate` set to `true`.
+3. Upload `app_offline.htm`, wait, upload the four `Supermarket*.dll` files and verify each remote size against local.
+   Then download the host's own `appsettings.Production.json`, flip `Database:AutoMigrate` to `true` in that downloaded
+   file, and upload it. Never upload a config file from the publish output - see `deploy-discipline.md`.
 4. Remove `app_offline.htm` and poll `https://supermarket-ms.runasp.net/health/ready` until it reads
    `{"status":"ready","applied":9,"pending":[]}`.
 5. If it does not come up within a minute: fetch the newest `/wwwroot/logs/stdout_*.log` over FTP and read the
    exception. Do not retry blind.
-6. Set `AutoMigrate` back to `false`, recycle, and read `/health/ready` again: `ready`, `applied 9`, `pending []`.
+6. Download the host's `appsettings.Production.json` again, set `AutoMigrate` back to `false` in that file, upload it,
+   recycle, and read `/health/ready` again: `ready`, `applied 9`, `pending []`.
 7. Verify in the app: `/shifts` lists the tills (none yet), creating a till works, opening a shift with a float works,
    and the POS till selector shows it. Do not create data in his shop beyond one till he can delete, and only with his
    agreement.
