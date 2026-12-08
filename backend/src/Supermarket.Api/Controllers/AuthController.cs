@@ -62,6 +62,11 @@ public class AuthController(SupermarketDb db, IPasswordHasher hasher, ITokenIssu
         db.LicenseEvents.Add(new LicenseEvent { Kind = "InstallationCreated", After = installation.PublicId.ToString(), ActorUserId = user.Id });
         await db.SaveChangesAsync();
 
+        // Every new installation starts with the platform default catalogue. A failure here must never
+        // block the first sign-in, so it is contained.
+        try { await DefaultCatalogLoader.LoadAsync(db, "setup"); }
+        catch (Exception ex) { log.LogError(ex, "Default catalogue could not be loaded during setup."); }
+
         return Ok(await SessionAsync(user));
     }
 

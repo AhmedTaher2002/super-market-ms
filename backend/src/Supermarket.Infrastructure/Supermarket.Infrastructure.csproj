@@ -15,4 +15,7 @@
     <PackageReference Include="Microsoft.IdentityModel.Tokens" Version="8.*" />
     <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.*" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Persistence/DefaultCatalog/default-catalog.json" LogicalName="Supermarket.Infrastructure.DefaultCatalog.default-catalog.json" />
+  </ItemGroup>
 </Project>

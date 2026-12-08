@@ -1,0 +1,114 @@
+using System.Reflection;
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Supermarket.Application.Search;
+using Supermarket.Domain.Entities;
+
+namespace Supermarket.Infrastructure.Persistence;
+
+/// <summary>
+/// The platform default catalogue: the Egyptian everyday grocery, household and personal-care
+/// items every new installation starts with. It runs once, while setup creates the first account,
+/// and never touches an installation that already has products.
+/// Barcodes come from Open Food Facts (ODbL) and Egyptian retailer listings; prices are deliberately
+/// left at zero because no real price can be sourced for a default catalogue.
+/// </summary>
+public static class DefaultCatalogLoader
+{
+    public const string ResourceName = "Supermarket.Infrastructure.DefaultCatalog.default-catalog.json";
+
+    private sealed class CatalogFile
+    {
+        public string? Licence { get; set; }
+        public List<CategoryRow> Categories { get; set; } = new();
+        public List<ProductRow> Products { get; set; } = new();
+    }
+
+    private sealed class CategoryRow
+    {
+        public string Key { get; set; } = "";
+        public string Name { get; set; } = "";
+    }
+
+    private sealed class ProductRow
+    {
+        public string Sku { get; set; } = "";
+        public string Name { get; set; } = "";
+        public string? NameAr { get; set; }
+        public string? Brand { get; set; }
+        public string Category { get; set; } = "";
+        public string Unit { get; set; } = "piece";
+        public decimal Qty { get; set; } = 1m;
+        public int Core { get; set; }
+        public string Barcode { get; set; } = "";
+    }
+
+    public static async Task<(int Categories, int Products, int Barcodes)> LoadAsync(
+        SupermarketDb db, string createdBy = "setup", CancellationToken ct = default)
+    {
+        if (await db.Products.AnyAsync(ct))
+            return (0, 0, 0);
+
+        await using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(ResourceName)
+            ?? throw new InvalidOperationException($"Default catalogue resource '{ResourceName}' is missing from the build.");
+        var file = await JsonSerializer.DeserializeAsync<CatalogFile>(stream, new JsonSerializerOptions
+        {
+            PropertyNameCaseInsensitive = true
+        }, ct) ?? throw new InvalidOperationException("Default catalogue resource could not be parsed.");
+
+        var categoryIds = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var row in file.Categories)
+        {
+            var name = row.Name.Trim();
+            if (name.Length == 0) continue;
+            var normalized = ArabicText.Normalize(name);
+            var existing = await db.Categories.FirstOrDefaultAsync(c => c.NameNormalized == normalized, ct);
+            if (existing is null)
+            {
+                existing = new Category { Name = name, NameNormalized = normalized, IsActive = true, CreatedBy = createdBy };
+                db.Categories.Add(existing);
+            }
+            categoryIds[row.Key] = existing.Id;
+        }
+        await db.SaveChangesAsync(ct);
+
+        var pending = new List<(Product Product, ProductRow Row)>();
+        foreach (var row in file.Products)
+        {
+            var name = (row.Name ?? "").Trim();
+            if (name.Length == 0 || string.IsNullOrWhiteSpace(row.Barcode)) continue;
+            var product = new Product
+            {
+                Sku = row.Sku,
+                Name = name,
+                SearchNameNormalized = ArabicText.Normalize(name),
+                CategoryId = categoryIds.TryGetValue(row.Category, out var id) ? id : null,
+                Unit = string.IsNullOrWhiteSpace(row.Unit) ? "piece" : row.Unit,
+                BasePrice = 0m,
+                Cost = 0m,
+                IsWeighed = false,
+                IsActive = true,
+                CreatedBy = createdBy
+            };
+            db.Products.Add(product);
+            pending.Add((product, row));
+        }
+        await db.SaveChangesAsync(ct);
+
+        var barcodes = 0;
+        foreach (var (product, row) in pending)
+        {
+            db.ProductBarcodes.Add(new ProductBarcode
+            {
+                ProductId = product.Id,
+                Value = row.Barcode.Trim(),
+                Unit = string.IsNullOrWhiteSpace(row.Unit) ? "piece" : row.Unit,
+                QuantityInUnit = row.Qty <= 0 ? 1m : row.Qty
+            });
+            barcodes++;
+        }
+        await db.SaveChangesAsync(ct);
+
+        return (categoryIds.Count, pending.Count, barcodes);
+    }
+}
