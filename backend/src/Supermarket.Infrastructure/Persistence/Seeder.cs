@@ -26,6 +26,11 @@ public static class Seeder
         if (!await db.AuditRetentionSettings.AnyAsync(ct))
             db.AuditRetentionSettings.Add(new AuditRetentionSetting { Mode = "Days", Days = 365 });
 
+        // A sale takes its stock from a warehouse, so a shop that has none cannot sell at all. A new installation
+        // therefore always starts with the default warehouse; renaming it is a normal edit, losing it is not.
+        if (!await db.Warehouses.AnyAsync(ct))
+            db.Warehouses.Add(new Warehouse { Code = "MAIN", Name = "المخزن الرئيسي", IsDefault = true, CreatedBy = "setup" });
+
         await db.SaveChangesAsync(ct);
     }
 }
