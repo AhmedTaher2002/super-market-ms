@@ -141,6 +141,40 @@ public class AuthController(SupermarketDb db, IPasswordHasher hasher, ITokenIssu
         return NoContent();
     }
 
+    public record ChangePasswordRequest(string CurrentPassword, string NewPassword);
+
+    /// <summary>Change your own password. Other sessions are signed out; this one gets fresh tokens back.</summary>
+    [HttpPost("change-password")]
+    [Authorize]
+    [EnableRateLimiting("auth")]
+    public async Task<IActionResult> ChangePassword(ChangePasswordRequest req)
+    {
+        if (me.UserId is not { } id) return Unauthorized();
+        if (string.IsNullOrWhiteSpace(req.NewPassword) || req.NewPassword.Length < 8)
+            return Problem(statusCode: 400, title: "كلمة المرور قصيرة", detail: "كلمة المرور الجديدة يجب أن تكون ٨ أحرف على الأقل.");
+
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == id);
+        if (user is null) return Unauthorized();
+
+        if (!hasher.Verify(req.CurrentPassword ?? "", user.PasswordHash, user.PasswordSalt, user.Iterations))
+            return Problem(statusCode: 400, title: "كلمة المرور الحالية غير صحيحة", detail: "تحقق من كلمة المرور الحالية وأعد المحاولة.");
+
+        if (hasher.Verify(req.NewPassword, user.PasswordHash, user.PasswordSalt, user.Iterations))
+            return Problem(statusCode: 400, title: "كلمة المرور الجديدة مطابقة للحالية", detail: "اختر كلمة مرور مختلفة.");
+
+        var (hash, salt, iterations) = hasher.Hash(req.NewPassword);
+        user.PasswordHash = hash;
+        user.PasswordSalt = salt;
+        user.Iterations = iterations;
+
+        var open = await db.RefreshTokens.Where(t => t.UserId == id && t.RevokedAt == null).ToListAsync();
+        foreach (var t in open) t.RevokedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync();
+
+        log.LogInformation("Password changed for user {UserId}", id);
+        return Ok(await SessionAsync(user));
+    }
+
     [HttpGet("me")]
     [Authorize]
     public async Task<IActionResult> Me()

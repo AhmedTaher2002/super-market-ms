@@ -31,7 +31,7 @@ import { ThemeService } from '../../core/theme.service';
           <button class="btn" type="button" (click)="theme.toggle()" [attr.aria-label]="theme.theme() === 'light' ? 'الوضع الليلي' : 'الوضع النهاري'">
             {{ theme.theme() === 'light' ? '🌙' : '☀️' }}
           </button>
-          <span class="who">{{ auth.user()?.fullName }} · {{ roleLabel() }}</span>
+          <a class="who" routerLink="/account">{{ auth.user()?.fullName }} · {{ roleLabel() }}</a>
           <button class="btn" type="button" (click)="auth.logout()">خروج</button>
         </div>
       </header>
@@ -47,7 +47,8 @@ import { ThemeService } from '../../core/theme.service';
     .nav a { padding: .45rem .7rem; border-radius: var(--radius-sm); color: var(--text-muted); text-decoration: none; font-weight: 600; font-size: .925rem; }
     .nav a.active { background: var(--brand-soft); color: var(--brand); }
     .actions { margin-inline-start: auto; display: flex; align-items: center; gap: .6rem; }
-    .who { font-size: .85rem; color: var(--text-muted); }
+    .who { font-size: .85rem; color: var(--text-muted); text-decoration: none; }
+    .who:hover { color: var(--brand); }
     .content { padding: 1.25rem; max-width: 1100px; width: 100%; margin-inline: auto; }
     @media (max-width: 640px) { .who { display: none; } .content { padding: 1rem; } }
   `]

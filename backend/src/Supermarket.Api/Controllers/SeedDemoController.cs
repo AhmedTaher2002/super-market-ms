@@ -18,6 +18,45 @@ namespace Supermarket.Api.Controllers;
 [AllowAnonymous]
 public class SeedDemoController(IConfiguration cfg) : ControllerBase
 {
+    /// <summary>Clears the installation so first-run setup is open again. Token-guarded, same switch as seeding.</summary>
+    [HttpPost("reset-setup")]
+    public async Task<IActionResult> ResetSetup([FromHeader(Name = "X-Seed-Token")] string? token)
+    {
+        var expected = cfg["Seed:Token"];
+        if (string.IsNullOrWhiteSpace(expected) || token != expected) return NotFound();
+
+        var connection = cfg.GetConnectionString("Default");
+        if (string.IsNullOrWhiteSpace(connection)) return Problem(statusCode: 500, title: "Connection string missing");
+        var options = new DbContextOptionsBuilder<SupermarketDb>()
+            .UseSqlServer(connection, o => o.CommandTimeout(120)).Options;
+        await using var db = new SupermarketDb(options) { CurrentActor = "reset-setup", CurrentRole = "Owner" };
+
+        var before = new
+        {
+            users = await db.Users.CountAsync(),
+            installations = await db.Installations.CountAsync(),
+            licenceEvents = await db.LicenseEvents.CountAsync(),
+            auditLogs = await db.AuditLogs.CountAsync(),
+            refreshTokens = await db.RefreshTokens.CountAsync()
+        };
+
+        await db.Database.ExecuteSqlRawAsync("DELETE FROM RefreshTokens");
+        await db.Database.ExecuteSqlRawAsync("DELETE FROM AuditLogs");
+        await db.Database.ExecuteSqlRawAsync("DELETE FROM LicenseEvents");
+        await db.Database.ExecuteSqlRawAsync("DELETE FROM Installations");
+        await db.Database.ExecuteSqlRawAsync("DELETE FROM Users");
+
+        var after = new
+        {
+            users = await db.Users.CountAsync(),
+            installations = await db.Installations.CountAsync(),
+            licenceEvents = await db.LicenseEvents.CountAsync(),
+            auditLogs = await db.AuditLogs.CountAsync(),
+            refreshTokens = await db.RefreshTokens.CountAsync()
+        };
+        return Ok(new { before, after });
+    }
+
     [HttpPost("seed-demo")]
     public async Task<IActionResult> Seed([FromHeader(Name = "X-Seed-Token")] string? token, [FromQuery] int count = 50000, [FromQuery] int lookups = 1000)
     {

@@ -2,18 +2,19 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
+import { AuthLayout } from './auth-layout';
 
 @Component({
   selector: 'app-login',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, AuthLayout],
   template: `
-    <main class="auth">
+    <app-auth-layout>
       <section class="card panel">
-        <h1>نظام إدارة السوبر ماركت</h1>
-        <p class="muted">سجّل الدخول للمتابعة</p>
+        <p class="eyebrow">مرحبًا بعودتك 👋</p>
+        <h1>تسجيل دخول السوبر ماركت</h1>
         <form (ngSubmit)="submit()">
           <div class="field">
-            <label for="u">اسم المستخدم أو البريد</label>
+            <label for="u">اسم المستخدم أو البريد الإلكتروني</label>
             <input id="u" name="u" [(ngModel)]="username" autocomplete="username" required>
           </div>
           <div class="field">
@@ -26,18 +27,18 @@ import { AuthService } from '../../core/auth.service';
           </button>
         </form>
         @if (needsSetup()) {
-          <p class="muted" style="margin-top:1rem">لم يُنشأ حساب المزوّد بعد. <a routerLink="/setup">إعداد أول مرة</a></p>
+          <p class="setup-hint">لم تُنشئ حساب المزوّد بعد؟ <a routerLink="/setup">أعد الإعداد من هنا</a></p>
         }
       </section>
-    </main>
+    </app-auth-layout>
   `,
   styles: [`
-    .auth { min-height: 100vh; display: grid; place-items: center; padding: 1.25rem; }
-    .panel { width: min(420px, 100%); padding: 1.75rem; }
-    h1 { margin: 0 0 .25rem; font-size: 1.35rem; }
-    p { margin-top: 0; }
-    form { margin-top: 1.25rem; }
-    button { width: 100%; margin-top: .5rem; }
+    .panel { padding: 1.9rem; }
+    .eyebrow { margin: 0 0 .35rem; font-size: .8rem; color: var(--text-muted); font-weight: 600; }
+    h1 { margin: 0 0 1.25rem; font-size: 1.3rem; line-height: 1.4; }
+    button { width: 100%; margin-top: .35rem; }
+    .setup-hint { margin: 1.1rem 0 0; font-size: .875rem; color: var(--text-muted); }
+    @media (max-width: 420px) { .panel { padding: 1.35rem; } }
   `]
 })
 export class LoginPage {
@@ -62,7 +63,13 @@ export class LoginPage {
     this.error.set('');
     this.auth.login(this.username.trim(), this.password).subscribe({
       next: (session) => {
-        this.auth.store(session);
+        try {
+          this.auth.store(session);
+        } catch {
+          this.busy.set(false);
+          this.error.set('تعذر حفظ الجلسة في المتصفح. اسمح بالتخزين لهذا الموقع وأعد المحاولة.');
+          return;
+        }
         this.auth.loadMe().subscribe({
           next: (me) => { this.auth.applyMe(me); void this.router.navigateByUrl('/'); },
           error: () => void this.router.navigateByUrl('/')
