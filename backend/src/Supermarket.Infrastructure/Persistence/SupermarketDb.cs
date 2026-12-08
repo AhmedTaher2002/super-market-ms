@@ -27,6 +27,12 @@ public class SupermarketDb(DbContextOptions<SupermarketDb> options) : DbContext(
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<BackupRecord> BackupRecords => Set<BackupRecord>();
     public DbSet<AuditRetentionSetting> AuditRetentionSettings => Set<AuditRetentionSetting>();
+    public DbSet<Category> Categories => Set<Category>();
+    public DbSet<Product> Products => Set<Product>();
+    public DbSet<ProductBarcode> ProductBarcodes => Set<ProductBarcode>();
+    public DbSet<Supplier> Suppliers => Set<Supplier>();
+    public DbSet<SupplierProduct> SupplierProducts => Set<SupplierProduct>();
+    public DbSet<Customer> Customers => Set<Customer>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -44,6 +50,28 @@ public class SupermarketDb(DbContextOptions<SupermarketDb> options) : DbContext(
         b.Entity<AuditLog>(e => e.HasIndex(x => x.CreatedAt));
         b.Entity<BackupRecord>(e => e.HasIndex(x => x.CreatedAt));
         b.Entity<BusinessSetting>(e => e.Property(x => x.DefaultTaxRate).HasPrecision(9, 4));
+        b.Entity<Product>(e =>
+        {
+            e.HasIndex(x => x.Sku).IsUnique();
+            e.HasIndex(x => x.SearchNameNormalized);
+            e.Property(x => x.BasePrice).HasPrecision(18, 4);
+            e.Property(x => x.Cost).HasPrecision(18, 4);
+        });
+        b.Entity<Category>(e => e.HasIndex(x => x.NameNormalized));
+        b.Entity<ProductBarcode>(e =>
+        {
+            e.HasIndex(x => x.Value).IsUnique();
+            e.Property(x => x.QuantityInUnit).HasPrecision(18, 4);
+        });
+        b.Entity<Supplier>(e => e.HasIndex(x => x.SearchNameNormalized));
+        b.Entity<SupplierProduct>(e =>
+        {
+            e.HasIndex(x => new { x.SupplierId, x.SupplierItemCode }).IsUnique();
+            e.HasIndex(x => new { x.SupplierId, x.SupplierBarcode });
+            e.Property(x => x.PackSize).HasPrecision(18, 4);
+            e.Property(x => x.LastPrice).HasPrecision(18, 4);
+        });
+        b.Entity<Customer>(e => e.HasIndex(x => x.SearchNameNormalized));
         base.OnModelCreating(b);
     }
 

@@ -18,5 +18,11 @@ public interface ISupermarketDbContext
     DbSet<AuditLog> AuditLogs { get; }
     DbSet<BackupRecord> BackupRecords { get; }
     DbSet<AuditRetentionSetting> AuditRetentionSettings { get; }
+    DbSet<Category> Categories { get; }
+    DbSet<Product> Products { get; }
+    DbSet<ProductBarcode> ProductBarcodes { get; }
+    DbSet<Supplier> Suppliers { get; }
+    DbSet<SupplierProduct> SupplierProducts { get; }
+    DbSet<Customer> Customers { get; }
     Task<int> SaveChangesAsync(CancellationToken ct = default);
 }

@@ -1,0 +1,164 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Supermarket.Application.Abstractions;
+using Supermarket.Application.Search;
+using Supermarket.Domain.Entities;
+using Supermarket.Infrastructure.Persistence;
+
+namespace Supermarket.Api.Controllers;
+
+/// <summary>Master data: categories, products, barcodes, suppliers, customers. The first business slice.</summary>
+[ApiController]
+[Route("api/v1")]
+[Authorize(Policy = "Staff")]
+public class CatalogController(SupermarketDb db, ICurrentUser me) : ControllerBase
+{
+    public record CategoryRequest(string Name, int? ParentId);
+    public record ProductRequest(string Sku, string Name, int? CategoryId, string Unit, decimal BasePrice, decimal Cost, bool IsWeighed, decimal? TareWeightGrams);
+    public record BarcodeRequest(string Value, string Unit, decimal QuantityInUnit);
+    public record SupplierRequest(string Name, string? Phone, decimal OverReceiptTolerancePercent);
+    public record CustomerRequest(string Name, string? Phone, decimal CreditLimit);
+    public record SupplierProductRequest(int SupplierId, int ProductId, string SupplierItemCode, string? SupplierBarcode, decimal PackSize, decimal? LastPrice);
+
+    [HttpGet("categories")]
+    public async Task<IActionResult> Categories([FromQuery] string? q)
+    {
+        var query = db.Categories.AsNoTracking();
+        if (!string.IsNullOrWhiteSpace(q))
+        {
+            var n = ArabicText.Normalize(q);
+            query = query.Where(c => c.NameNormalized.Contains(n));
+        }
+        return Ok(await query.OrderBy(c => c.Name).Select(c => new { c.Id, c.Name, c.ParentId, c.IsActive }).ToListAsync());
+    }
+
+    [HttpPost("categories")]
+    public async Task<IActionResult> CreateCategory(CategoryRequest req)
+    {
+        if (string.IsNullOrWhiteSpace(req.Name)) return Problem(statusCode: 400, title: "الاسم مطلوب");
+        var category = new Category { Name = req.Name.Trim(), NameNormalized = ArabicText.Normalize(req.Name), ParentId = req.ParentId, CreatedBy = me.Username };
+        db.Categories.Add(category);
+        await db.SaveChangesAsync();
+        return Ok(new { category.Id, category.Name });
+    }
+
+    [HttpGet("products")]
+    public async Task<IActionResult> Products([FromQuery] string? q, [FromQuery] int page = 1, [FromQuery] int size = 50)
+    {
+        size = Math.Clamp(size, 1, 200);
+        var query = db.Products.AsNoTracking().Where(p => p.IsActive);
+        if (!string.IsNullOrWhiteSpace(q))
+        {
+            var n = ArabicText.Normalize(q);
+            query = query.Where(p => p.SearchNameNormalized.Contains(n) || p.Sku.Contains(q));
+        }
+        var total = await query.CountAsync();
+        var rows = await query.OrderBy(p => p.Name).Skip((Math.Max(page, 1) - 1) * size).Take(size)
+            .Select(p => new { p.Id, p.Sku, p.Name, p.CategoryId, p.Unit, p.BasePrice, p.Cost, p.IsWeighed }).ToListAsync();
+        return Ok(new { total, page, size, rows });
+    }
+
+    [HttpPost("products")]
+    public async Task<IActionResult> CreateProduct(ProductRequest req)
+    {
+        if (string.IsNullOrWhiteSpace(req.Name) || string.IsNullOrWhiteSpace(req.Sku))
+            return Problem(statusCode: 400, title: "بيانات ناقصة", detail: "اسم المنتج والرمز مطلوبان.");
+        if (await db.Products.AnyAsync(p => p.Sku == req.Sku.Trim()))
+            return Problem(statusCode: 409, title: "الرمز مستخدم بالفعل", detail: req.Sku);
+        var product = new Product
+        {
+            Sku = req.Sku.Trim(), Name = req.Name.Trim(), SearchNameNormalized = ArabicText.Normalize(req.Name),
+            CategoryId = req.CategoryId, Unit = string.IsNullOrWhiteSpace(req.Unit) ? "piece" : req.Unit,
+            BasePrice = req.BasePrice, Cost = req.Cost, IsWeighed = req.IsWeighed, TareWeightGrams = req.TareWeightGrams,
+            CreatedBy = me.Username
+        };
+        db.Products.Add(product);
+        await db.SaveChangesAsync();
+        return Ok(new { product.Id, product.Sku, product.Name });
+    }
+
+    [HttpPost("products/{id:int}/barcodes")]
+    public async Task<IActionResult> AddBarcode(int id, BarcodeRequest req)
+    {
+        if (!await db.Products.AnyAsync(p => p.Id == id)) return NotFound();
+        if (string.IsNullOrWhiteSpace(req.Value)) return Problem(statusCode: 400, title: "الباركود مطلوب");
+        if (await db.ProductBarcodes.AnyAsync(b => b.Value == req.Value.Trim()))
+            return Problem(statusCode: 409, title: "الباركود مستخدم بالفعل", detail: req.Value);
+        var barcode = new ProductBarcode { ProductId = id, Value = req.Value.Trim(), Unit = req.Unit ?? "piece", QuantityInUnit = req.QuantityInUnit <= 0 ? 1m : req.QuantityInUnit };
+        db.ProductBarcodes.Add(barcode);
+        await db.SaveChangesAsync();
+        return Ok(new { barcode.Id, barcode.Value });
+    }
+
+    /// <summary>One scan, one round trip. A prefix table for scale labels comes with the POS slice; today this is the unique seek.</summary>
+    [HttpGet("pos/resolve")]
+    public async Task<IActionResult> Resolve([FromQuery] string value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return Problem(statusCode: 400, title: "قيمة فارغة");
+        var code = value.Trim();
+        var hit = await db.ProductBarcodes.AsNoTracking()
+            .Join(db.Products.AsNoTracking(), b => b.ProductId, p => p.Id, (b, p) => new { b, p })
+            .Where(x => x.b.Value == code && x.p.IsActive)
+            .Select(x => new { kind = "barcode", x.b.Value, x.b.Unit, x.b.QuantityInUnit, productId = x.p.Id, x.p.Sku, x.p.Name, price = x.p.BasePrice, x.p.IsWeighed })
+            .FirstOrDefaultAsync();
+        return hit is null ? NotFound(new { code = "barcode_not_found", value = code }) : Ok(hit);
+    }
+
+    [HttpGet("suppliers")]
+    public async Task<IActionResult> Suppliers([FromQuery] string? q)
+    {
+        var query = db.Suppliers.AsNoTracking().Where(s => s.IsActive);
+        if (!string.IsNullOrWhiteSpace(q))
+        {
+            var n = ArabicText.Normalize(q);
+            query = query.Where(s => s.SearchNameNormalized.Contains(n));
+        }
+        return Ok(await query.OrderBy(s => s.Name).Select(s => new { s.Id, s.Name, s.Phone, s.OverReceiptTolerancePercent }).ToListAsync());
+    }
+
+    [HttpPost("suppliers")]
+    public async Task<IActionResult> CreateSupplier(SupplierRequest req)
+    {
+        if (string.IsNullOrWhiteSpace(req.Name)) return Problem(statusCode: 400, title: "اسم المورد مطلوب");
+        var supplier = new Supplier { Name = req.Name.Trim(), SearchNameNormalized = ArabicText.Normalize(req.Name), Phone = req.Phone, OverReceiptTolerancePercent = req.OverReceiptTolerancePercent };
+        db.Suppliers.Add(supplier);
+        await db.SaveChangesAsync();
+        return Ok(new { supplier.Id, supplier.Name });
+    }
+
+    [HttpPost("supplier-products")]
+    public async Task<IActionResult> LinkSupplierProduct(SupplierProductRequest req)
+    {
+        if (!await db.Suppliers.AnyAsync(s => s.Id == req.SupplierId)) return NotFound();
+        if (!await db.Products.AnyAsync(p => p.Id == req.ProductId)) return NotFound();
+        if (await db.SupplierProducts.AnyAsync(x => x.SupplierId == req.SupplierId && x.SupplierItemCode == req.SupplierItemCode))
+            return Problem(statusCode: 409, title: "كود المورد مستخدم بالفعل لهذا المورد");
+        var link = new SupplierProduct { SupplierId = req.SupplierId, ProductId = req.ProductId, SupplierItemCode = req.SupplierItemCode, SupplierBarcode = req.SupplierBarcode, PackSize = req.PackSize <= 0 ? 1m : req.PackSize, LastPrice = req.LastPrice };
+        db.SupplierProducts.Add(link);
+        await db.SaveChangesAsync();
+        return Ok(new { link.Id });
+    }
+
+    [HttpGet("customers")]
+    public async Task<IActionResult> Customers([FromQuery] string? q)
+    {
+        var query = db.Customers.AsNoTracking().Where(c => c.IsActive);
+        if (!string.IsNullOrWhiteSpace(q))
+        {
+            var n = ArabicText.Normalize(q);
+            query = query.Where(c => c.SearchNameNormalized.Contains(n));
+        }
+        return Ok(await query.OrderBy(c => c.Name).Select(c => new { c.Id, c.Name, c.Phone, c.CreditLimit }).ToListAsync());
+    }
+
+    [HttpPost("customers")]
+    public async Task<IActionResult> CreateCustomer(CustomerRequest req)
+    {
+        if (string.IsNullOrWhiteSpace(req.Name)) return Problem(statusCode: 400, title: "اسم العميل مطلوب");
+        var customer = new Customer { Name = req.Name.Trim(), SearchNameNormalized = ArabicText.Normalize(req.Name), Phone = req.Phone, CreditLimit = req.CreditLimit };
+        db.Customers.Add(customer);
+        await db.SaveChangesAsync();
+        return Ok(new { customer.Id, customer.Name });
+    }
+}
