@@ -109,7 +109,7 @@ Exit: an install on a clean machine from the installer, a restore of a real back
 
 | Id | Question | Recommendation |
 | --- | --- | --- |
-| D-1 | Database engine | SQL Server Express plus a yearly archive; PostgreSQL if he wants no size limit and no licence |
+| D-1 | ~~Database engine~~ **Answered 8 Dec 2026: SQL Server Express with a yearly archive** | Resolved; the archive job lands in Phase 5 |
 | D-9 | ~~Owner and Super Admin: one account or two~~ **Answered 8 Dec 2026: two accounts.** Super Admin is the vendor, Owner is the supermarket, with seats and a permission ceiling | Resolved; Phase 2 slice 2.3 now includes the licensing layer (seats, ceiling, withdrawal behaviour) |
 
 ### Before Phase 4 (selling)

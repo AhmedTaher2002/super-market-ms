@@ -211,7 +211,7 @@ Every report states its period, filters, and the definitions above on the page, 
 
 | Id | Decision | Why it blocks work |
 | --- | --- | --- |
-| D-1 | Database engine: SQL Server Express with a yearly archive (recommended), SQL Server Standard, or PostgreSQL | Blocks the first migration |
+| D-1 | ~~Database engine~~ **Answered 8 Dec 2026: SQL Server Express, with a yearly archive database** | Resolved; the archive job is part of Phase 5 |
 | D-2 | VAT: is the shop registered, at 14%, prices tax-inclusive, and is an e-receipt obligation already in force for it | Affects every invoice total and the tax adapter |
 | D-3 | Wholesale in the first release: tiers, credit customers, credit limits, statements | Changes the POS and the customer module scope |
 | D-4 | Hardware actually owned: scanner, receipt printer width, label printer and language, drawer, scale, customer display | Blocks Phase 8 verification |

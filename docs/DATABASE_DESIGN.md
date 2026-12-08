@@ -284,7 +284,7 @@ That is the honest number, and it means **SQL Server Express (10 GB per database
 2. **SQL Server Standard on the shop server.** No cap, but a licence cost the owner has said he wants to avoid.
 3. **PostgreSQL 17.** No cap, no licence, mature backup and point-in-time recovery, and a solid EF Core provider. It breaks the one-engine rule and depends on host support for the demo site.
 
-Recommendation: option 1 for the first release, because it keeps one engine, one backup module and one tooling set, and the archive path is small and testable. Option 3 is the better engine long term and the right move if the owner ever wants a Linux server or a database past 100 GB; the schema is portable because it uses no SQL Server specific type except `rowversion`, which maps to `xmin` in PostgreSQL.
+Decided by the owner on 2026-12-08: **option 1, SQL Server Express with a yearly archive database.** The archive job, the read-only archive reporting path and the size monitor are part of Phase 5. Options 2 and 3 stay documented in case the shop outgrows the archive model; the schema is portable because it uses no SQL Server specific type except `rowversion`, which maps to `xmin` in PostgreSQL.
 
 ## 10. Migration and test strategy
 

@@ -14,3 +14,8 @@ deploy/**/out/
 .vs/
 .vscode/
 .DS_Store
+
+# Local databases
+*.db
+*.db-shm
+*.db-wal

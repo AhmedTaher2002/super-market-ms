@@ -1,0 +1,22 @@
+using Microsoft.EntityFrameworkCore;
+using Supermarket.Domain.Entities;
+
+namespace Supermarket.Application.Abstractions;
+
+public interface ISupermarketDbContext
+{
+    DbSet<User> Users { get; }
+    DbSet<RefreshToken> RefreshTokens { get; }
+    DbSet<Permission> Permissions { get; }
+    DbSet<UserPermission> UserPermissions { get; }
+    DbSet<PermissionCeiling> PermissionCeilings { get; }
+    DbSet<HiddenScreen> HiddenScreens { get; }
+    DbSet<Installation> Installations { get; }
+    DbSet<License> Licenses { get; }
+    DbSet<LicenseEvent> LicenseEvents { get; }
+    DbSet<BusinessSetting> BusinessSettings { get; }
+    DbSet<AuditLog> AuditLogs { get; }
+    DbSet<BackupRecord> BackupRecords { get; }
+    DbSet<AuditRetentionSetting> AuditRetentionSettings { get; }
+    Task<int> SaveChangesAsync(CancellationToken ct = default);
+}

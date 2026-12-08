@@ -1,0 +1,70 @@
+namespace Supermarket.Application.Security;
+
+public record PermissionDefinition(string Key, string Area, string LabelAr);
+
+/// <summary>The registry. Arabic labels only in the UI; the key is stable and is what the API checks.</summary>
+public static class PermissionCatalog
+{
+    public static readonly PermissionDefinition[] All =
+    [
+        new("admin.users", "Administration", "إدارة المستخدمين"),
+        new("admin.permissions", "Administration", "منح الصلاحيات"),
+        new("admin.screens", "Administration", "إخفاء الشاشات"),
+        new("admin.terminals", "Administration", "إدارة نقاط البيع"),
+        new("admin.audit", "Administration", "عرض سجل النشاط"),
+        new("owner.settings", "Administration", "إعدادات المنشأة"),
+        new("owner.backup", "Administration", "النسخ الاحتياطي والاستعادة"),
+        new("reports.dashboard", "Reports", "لوحة المتابعة"),
+        new("reports.sales", "Reports", "تقارير المبيعات"),
+        new("reports.inventory", "Reports", "تقارير المخزون"),
+        new("reports.profit", "Reports", "تقارير الأرباح"),
+        new("products.view", "Products", "عرض المنتجات"),
+        new("products.edit", "Products", "تعديل المنتجات"),
+        new("products.import", "Products", "استيراد المنتجات"),
+        new("products.print-labels", "Products", "طباعة الباركود"),
+        new("pricing.edit", "Products", "تعديل الأسعار"),
+        new("inventory.view", "Inventory", "عرض المخزون"),
+        new("inventory.approve", "Inventory", "اعتماد تسويات المخزون"),
+        new("stock.adjust", "Inventory", "تسوية المخزون"),
+        new("stock.count", "Inventory", "الجرد"),
+        new("stock.count-approve", "Inventory", "اعتماد الجرد"),
+        new("warehouses.edit", "Inventory", "إدارة المخازن"),
+        new("transfers.create", "Inventory", "إنشاء تحويل مخزون"),
+        new("transfers.approve", "Inventory", "اعتماد التحويل"),
+        new("transfers.ship", "Inventory", "صرف التحويل"),
+        new("transfers.receive", "Inventory", "استلام التحويل"),
+        new("pos.sell", "Sales", "البيع على نقطة البيع"),
+        new("pos.session", "Sales", "فتح وإغلاق الوردية"),
+        new("pos.session-close-variance", "Sales", "إغلاق وردية بفرق"),
+        new("sales.view", "Sales", "عرض الفواتير"),
+        new("sales.return", "Sales", "المرتجعات"),
+        new("sales.payment", "Sales", "تحصيل دفعة"),
+        new("sales.cancel", "Sales", "إلغاء فاتورة"),
+        new("sales.price-override", "Sales", "تعديل السعر"),
+        new("sales.discount-approve", "Sales", "اعتماد الخصم"),
+        new("sales.wholesale", "Sales", "البيع بالجملة"),
+        new("sales.credit", "Sales", "البيع الآجل"),
+        new("customers.view", "Customers", "عرض العملاء"),
+        new("customers.edit", "Customers", "تعديل العملاء"),
+        new("customers.payment", "Customers", "تحصيل من عميل"),
+        new("customers.credit-override", "Customers", "تجاوز حد الائتمان"),
+        new("cash.view", "Finance", "عرض الخزائن"),
+        new("cash.manage", "Finance", "إدارة الخزائن"),
+        new("cash.move", "Finance", "حركة نقدية"),
+        new("finance.expense", "Finance", "المصروفات"),
+        new("finance.view", "Finance", "عرض الحسابات"),
+        new("finance.profit", "Finance", "عرض الأرباح"),
+        new("finance.settings", "Finance", "إعدادات الضريبة"),
+        new("suppliers.view", "Purchasing", "عرض الموردين"),
+        new("suppliers.edit", "Purchasing", "تعديل الموردين"),
+        new("purchasing.view", "Purchasing", "عرض المشتريات"),
+        new("purchasing.order", "Purchasing", "أوامر الشراء"),
+        new("purchasing.approve", "Purchasing", "اعتماد أوامر الشراء"),
+        new("purchasing.receive", "Purchasing", "استلام البضاعة"),
+        new("purchasing.invoice", "Purchasing", "فواتير الشراء"),
+        new("purchasing.return", "Purchasing", "مرتجع مشتريات"),
+        new("purchasing.payment", "Purchasing", "سداد للمورد"),
+    ];
+
+    public static readonly string[] Keys = All.Select(p => p.Key).ToArray();
+}
