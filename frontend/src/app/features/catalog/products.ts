@@ -5,7 +5,7 @@ import { Api } from '../../core/api';
 import { AuthService } from '../../core/auth.service';
 
 interface ProductRow { id: number; sku: string; name: string; categoryId?: number | null; unit: string; basePrice: number; cost: number; isWeighed: boolean }
-interface ProductsResponse { total: number; page: number; size: number; rows: ProductRow[] }
+interface ProductsResponse { total: number; unpriced: number; page: number; size: number; rows: ProductRow[] }
 interface CategoryRow { id: number; name: string }
 
 const UNITS = [['piece', 'قطعة'], ['kg', 'كيلو'], ['gram', 'جرام'], ['liter', 'لتر'], ['pack', 'باكت']] as const;
@@ -18,6 +18,9 @@ const UNITS = [['piece', 'قطعة'], ['kg', 'كيلو'], ['gram', 'جرام'], 
       <header class="page-head">
         <h1>المنتجات</h1>
         <span class="muted num">{{ data()?.total ?? 0 }} منتج</span>
+        @if ((data()?.unpriced ?? 0) > 0) {
+          <span class="pill pill-open num">{{ data()?.unpriced }} بلا سعر</span>
+        }
         @if (canLoad()) {
           <button class="ds-btn ds-secondary" type="button" [disabled]="busy()" (click)="loadCatalogue()">
             تحميل الكتالوج الافتراضي
@@ -32,6 +35,12 @@ const UNITS = [['piece', 'قطعة'], ['kg', 'كيلو'], ['gram', 'جرام'], 
         <button class="go" type="submit" aria-label="بحث"><i class="fa-solid fa-magnifying-glass"></i></button>
       </form>
 
+      <div class="filters" role="group" aria-label="تصفية حسب السعر">
+        <button type="button" class="ds-btn" [class.ds-primary]="priceFilter() === 'all'" [class.ds-secondary]="priceFilter() !== 'all'" (click)="setFilter('all')">الكل</button>
+        <button type="button" class="ds-btn" [class.ds-primary]="priceFilter() === 'unpriced'" [class.ds-secondary]="priceFilter() !== 'unpriced'" (click)="setFilter('unpriced')">بلا سعر</button>
+        <button type="button" class="ds-btn" [class.ds-primary]="priceFilter() === 'priced'" [class.ds-secondary]="priceFilter() !== 'priced'" (click)="setFilter('priced')">مسعّرة</button>
+      </div>
+
       <table class="ds-table">
         <thead><tr><th>الرمز</th><th>الاسم</th><th>الوحدة</th><th>سعر البيع</th><th>التكلفة</th><th>باركود</th></tr></thead>
         <tbody>
@@ -40,7 +49,19 @@ const UNITS = [['piece', 'قطعة'], ['kg', 'كيلو'], ['gram', 'جرام'], 
               <td data-label="الرمز" class="num">{{ p.sku }}</td>
               <td data-label="الاسم">{{ p.name }}</td>
               <td data-label="الوحدة">{{ unitLabel(p.unit) }}{{ p.isWeighed ? ' (ميزان)' : '' }}</td>
-              <td data-label="سعر البيع" class="num">{{ p.basePrice | number: '1.2-2' }}</td>
+              <td data-label="سعر البيع" class="num">
+                @if (p.basePrice > 0) {
+                  {{ p.basePrice | number: '1.2-2' }}
+                } @else {
+                  <div class="price-set">
+                    <span class="pill pill-open">بلا سعر</span>
+                    <div class="inline">
+                      <input type="number" step="0.01" min="0" [(ngModel)]="priceFor[p.id]" [name]="'pr' + p.id" placeholder="السعر" aria-label="سعر البيع">
+                      <button class="ds-btn ds-secondary" type="button" (click)="savePrice(p.id)">حفظ</button>
+                    </div>
+                  </div>
+                }
+              </td>
               <td data-label="التكلفة" class="num">{{ p.cost | number: '1.2-2' }}</td>
               <td data-label="باركود">
                 <div class="inline">
@@ -97,8 +118,9 @@ export class ProductsPage {
   readonly notice = signal('');
   readonly busy = signal(false);
   readonly page = signal(1);
+  readonly priceFilter = signal<'all' | 'unpriced' | 'priced'>('all');
 
-  q = ''; barcodeFor: Record<number, string> = {};
+  q = ''; barcodeFor: Record<number, string> = {}; priceFor: Record<number, number | null> = {};
   sku = ''; name = ''; categoryId: number | null = null; unit = 'piece'; basePrice = 0; cost = 0; isWeighed = false;
 
   constructor() { this.load(); this.loadCategories(); }
@@ -107,9 +129,22 @@ export class ProductsPage {
 
   load() {
     const term = this.q ? `&q=${encodeURIComponent(this.q)}` : '';
-    this.api.get<ProductsResponse>(`/products?page=${this.page()}${term}`).subscribe({
+    const filter = this.priceFilter() === 'all' ? '' : `&price=${this.priceFilter()}`;
+    this.api.get<ProductsResponse>(`/products?page=${this.page()}${term}${filter}`).subscribe({
       next: (d) => this.data.set(d),
       error: (e) => this.error.set(e?.error?.detail ?? 'تعذر تحميل المنتجات.')
+    });
+  }
+
+  setFilter(f: 'all' | 'unpriced' | 'priced') { this.priceFilter.set(f); this.page.set(1); this.load(); }
+
+  savePrice(productId: number) {
+    const value = Number(this.priceFor[productId]);
+    if (!Number.isFinite(value) || value <= 0) { this.error.set('اكتب سعراً أكبر من صفر.'); return; }
+    this.error.set(''); this.notice.set('');
+    this.api.patch(`/products/${productId}`, { basePrice: value }).subscribe({
+      next: () => { this.priceFor[productId] = null; this.notice.set('تم تحديد السعر.'); this.load(); },
+      error: (e) => this.error.set(e?.error?.detail ?? e?.error?.title ?? 'تعذر تحديد السعر.')
     });
   }
 

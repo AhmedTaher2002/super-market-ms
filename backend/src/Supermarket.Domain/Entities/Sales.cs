@@ -35,6 +35,10 @@ public class SaleLine
     public string? Barcode { get; set; }
     public decimal Quantity { get; set; }
     public decimal UnitPrice { get; set; }
+
+    /// <summary>The product cost at the moment of the sale, copied here so a later price change never rewrites history.
+    /// Null means no cost was on record when the line was sold, which reads as "margin unknown", not "free".</summary>
+    public decimal? UnitCost { get; set; }
     public decimal Discount { get; set; }
     public decimal LineTotal { get; set; }
 }

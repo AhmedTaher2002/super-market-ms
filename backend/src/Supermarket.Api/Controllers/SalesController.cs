@@ -34,7 +34,8 @@ public class SalesController(SupermarketDb db, ICurrentUser me) : ControllerBase
         {
             sale.Id, sale.Number, sale.SoldAt, sale.Subtotal, sale.Discount, sale.Total, sale.Paid, sale.Change,
             sale.PaymentMethod, sale.Status, sale.CashierName,
-            lines = sale.Lines.Select(l => new { l.Id, l.ProductId, l.Barcode, l.Quantity, l.UnitPrice, l.Discount, l.LineTotal })
+            lines = sale.Lines.Select(l => new { l.Id, l.ProductId, l.Barcode, l.Quantity, l.UnitPrice, l.UnitCost, l.Discount, l.LineTotal,
+                lineCost = l.UnitCost is null ? (decimal?)null : Math.Round(l.UnitCost.Value * l.Quantity, 2) })
         });
     }
 
@@ -105,6 +106,7 @@ public class SalesController(SupermarketDb db, ICurrentUser me) : ControllerBase
                 Barcode = item.Barcode?.Trim(),
                 Quantity = item.Quantity,
                 UnitPrice = unitPrice,
+                UnitCost = product.Cost > 0m ? product.Cost : null,
                 Discount = item.Discount,
                 LineTotal = lineTotal
             });

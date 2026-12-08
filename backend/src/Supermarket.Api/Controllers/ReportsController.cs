@@ -33,11 +33,28 @@ public class ReportsController(SupermarketDb db) : ControllerBase
         var byDay = await sales.GroupBy(s => s.SoldAtUnix / 86400).OrderBy(g => g.Key)
             .Select(g => new { dayUnix = g.Key, count = g.Count(), total = g.Sum(s => s.Total) }).ToListAsync();
 
+        // Cost is the snapshot taken on each sale line when it was sold, so this margin never moves when a
+        // product price changes later. A line sold before any cost was on record counts as "unknown", and the
+        // response says how many such lines there are instead of quietly reporting a 100% margin.
+        var lineAgg = await db.SaleLines.AsNoTracking()
+            .Join(db.Sales.AsNoTracking(), l => l.SaleId, s => s.Id, (l, s) => new { l, s })
+            .Where(x => x.s.SoldAtUnix >= startUnix && x.s.SoldAtUnix <= endUnix && x.s.Status == "Completed")
+            .GroupBy(_ => 1)
+            .Select(g => new
+            {
+                revenue = g.Sum(x => x.l.LineTotal),
+                cost = g.Sum(x => x.l.UnitCost == null ? 0m : x.l.UnitCost.Value * x.l.Quantity),
+                linesWithoutCost = g.Count(x => x.l.UnitCost == null)
+            }).FirstOrDefaultAsync();
+
         return Ok(new
         {
             from = start, to = end, count,
             total = totals?.total ?? 0, discount = totals?.discount ?? 0,
             cash = totals?.cash ?? 0, card = totals?.card ?? 0, credit = totals?.credit ?? 0,
+            cost = lineAgg?.cost ?? 0, profit = (lineAgg?.revenue ?? 0) - (lineAgg?.cost ?? 0),
+            linesWithoutCost = lineAgg?.linesWithoutCost ?? 0,
+            costComplete = (lineAgg?.linesWithoutCost ?? 0) == 0,
             byDay
         });
     }
@@ -53,7 +70,14 @@ public class ReportsController(SupermarketDb db) : ControllerBase
             .Join(db.Sales.AsNoTracking(), l => l.SaleId, s => s.Id, (l, s) => new { l, s })
             .Where(x => x.s.SoldAtUnix >= startUnix && x.s.SoldAtUnix <= endUnix && x.s.Status == "Completed")
             .GroupBy(x => x.l.ProductId)
-            .Select(g => new { productId = g.Key, quantity = g.Sum(x => x.l.Quantity), revenue = g.Sum(x => x.l.LineTotal) })
+            .Select(g => new
+            {
+                productId = g.Key,
+                quantity = g.Sum(x => x.l.Quantity),
+                revenue = g.Sum(x => x.l.LineTotal),
+                cost = g.Sum(x => x.l.UnitCost == null ? 0m : x.l.UnitCost.Value * x.l.Quantity),
+                linesWithoutCost = g.Count(x => x.l.UnitCost == null)
+            })
             .OrderByDescending(x => x.revenue).Take(Math.Clamp(take, 1, 100)).ToListAsync();
 
         var ids = rows.Select(r => r.productId).ToList();
@@ -61,7 +85,8 @@ public class ReportsController(SupermarketDb db) : ControllerBase
             .Select(p => new { p.Id, p.Name, p.Sku }).ToListAsync();
         return Ok(rows.Select(r => new
         {
-            r.productId, r.quantity, r.revenue,
+            r.productId, r.quantity, r.revenue, r.cost, profit = r.revenue - r.cost,
+            costKnown = r.linesWithoutCost == 0,
             name = names.FirstOrDefault(n => n.Id == r.productId)?.Name ?? "",
             sku = names.FirstOrDefault(n => n.Id == r.productId)?.Sku ?? ""
         }));

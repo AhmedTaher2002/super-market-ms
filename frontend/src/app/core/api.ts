@@ -12,6 +12,7 @@ export class Api {
     return this.http.get<T>(`${API_BASE}${path}`, { params: p });
   }
   post<T>(path: string, body: unknown) { return this.http.post<T>(`${API_BASE}${path}`, body); }
+  patch<T>(path: string, body: unknown) { return this.http.patch<T>(`${API_BASE}${path}`, body); }
   put<T>(path: string, body: unknown) { return this.http.put<T>(`${API_BASE}${path}`, body); }
   del<T>(path: string) { return this.http.delete<T>(`${API_BASE}${path}`); }
 }

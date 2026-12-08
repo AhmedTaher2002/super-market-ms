@@ -679,3 +679,10 @@ h2{font-size:1.05rem;margin:24px 0 10px}
 .inline-create .similar{list-style:none;margin:8px 0;padding:0;display:grid;gap:6px}
 .inline-create .similar li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--line,#e5e7eb);border-radius:10px}
 .inline-create .inline{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+
+/* List filters, and the inline price setter on a product that has no price yet. */
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+.filters .ds-btn{flex:1 1 0;min-width:0;padding-inline:10px}
+.price-set{display:grid;gap:6px;justify-items:start}
+.price-set .inline{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.price-set input{width:110px}

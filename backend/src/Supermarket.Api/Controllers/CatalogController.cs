@@ -65,7 +65,7 @@ public class CatalogController(SupermarketDb db, ICurrentUser me) : ControllerBa
     }
 
     [HttpGet("products")]
-    public async Task<IActionResult> Products([FromQuery] string? q, [FromQuery] int page = 1, [FromQuery] int size = 50)
+    public async Task<IActionResult> Products([FromQuery] string? q, [FromQuery] string? price = null, [FromQuery] int page = 1, [FromQuery] int size = 50)
     {
         size = Math.Clamp(size, 1, 200);
         var query = db.Products.AsNoTracking().Where(p => p.IsActive);
@@ -74,10 +74,40 @@ public class CatalogController(SupermarketDb db, ICurrentUser me) : ControllerBa
             var n = ArabicText.Normalize(q);
             query = query.Where(p => p.SearchNameNormalized.Contains(n) || p.Sku.Contains(q));
         }
+        // A product with no price can be stocked and counted but not sold, so the list has to be able to show
+        // exactly those. price=unpriced / price=priced filter on it; the unfiltered count always comes back.
+        var unpriced = await query.CountAsync(p => p.BasePrice <= 0);
+        if (string.Equals(price, "unpriced", StringComparison.OrdinalIgnoreCase)) query = query.Where(p => p.BasePrice <= 0);
+        else if (string.Equals(price, "priced", StringComparison.OrdinalIgnoreCase)) query = query.Where(p => p.BasePrice > 0);
         var total = await query.CountAsync();
         var rows = await query.OrderBy(p => p.Name).Skip((Math.Max(page, 1) - 1) * size).Take(size)
             .Select(p => new { p.Id, p.Sku, p.Name, p.CategoryId, p.Unit, p.BasePrice, p.Cost, p.IsWeighed }).ToListAsync();
-        return Ok(new { total, page, size, rows });
+        return Ok(new { total, unpriced, page, size, rows });
+    }
+
+    public record ProductPriceRequest(decimal? BasePrice, decimal? Cost);
+
+    /// <summary>Set the selling price and cost on one product. This is how the 2,600 catalogue items that ship
+    /// with no price become sellable, so it is allowed to anyone who may edit products.</summary>
+    [HttpPatch("products/{id:int}")]
+    public async Task<IActionResult> UpdateProductPrice(int id, ProductPriceRequest req)
+    {
+        if (!me.IsSuperAdmin && !me.IsOwner && !me.Permissions.Contains("products.edit"))
+            return Problem(statusCode: 403, title: "لا تملك صلاحية تعديل المنتجات");
+        var product = await db.Products.FirstOrDefaultAsync(p => p.Id == id);
+        if (product is null) return NotFound();
+        if (req.BasePrice is decimal price)
+        {
+            if (price < 0) return Problem(statusCode: 400, title: "سعر غير صحيح", detail: "السعر لا يكون سالباً.");
+            product.BasePrice = Math.Round(price, 2);
+        }
+        if (req.Cost is decimal cost)
+        {
+            if (cost < 0) return Problem(statusCode: 400, title: "تكلفة غير صحيحة", detail: "التكلفة لا تكون سالبة.");
+            product.Cost = Math.Round(cost, 2);
+        }
+        await db.SaveChangesAsync();
+        return Ok(new { product.Id, product.Sku, product.Name, product.BasePrice, product.Cost });
     }
 
     [HttpPost("products")]

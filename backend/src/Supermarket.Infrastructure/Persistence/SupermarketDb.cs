@@ -128,6 +128,7 @@ public class SupermarketDb(DbContextOptions<SupermarketDb> options) : DbContext(
         {
             e.Property(x => x.Quantity).HasPrecision(18, 4);
             e.Property(x => x.UnitPrice).HasPrecision(18, 4);
+            e.Property(x => x.UnitCost).HasPrecision(18, 4);
             e.Property(x => x.Discount).HasPrecision(18, 4);
             e.Property(x => x.LineTotal).HasPrecision(18, 4);
             e.HasIndex(x => x.SaleId);
