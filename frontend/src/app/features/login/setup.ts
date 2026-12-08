@@ -17,36 +17,40 @@ import { AuthHeroComponent } from '../../shared/auth-hero';
           <h1>إعداد حساب المزوّد</h1>
           <p class="muted">هذا الحساب يُنشئ المزوّد فقط، ويُضاف المالك بعده من شاشة الترخيص.</p>
 
-          <label>الاسم الكامل
-            <input name="n" [(ngModel)]="fullName" maxlength="120" autocomplete="name" required>
-          </label>
-          <label>اسم المستخدم
-            <input name="u" [(ngModel)]="username" maxlength="120" autocomplete="username" required>
-          </label>
-          <label>كلمة المرور
+          <div class="ds-field">
+            <label class="ds-label" for="fullName">الاسم الكامل</label>
+            <input class="ds-input" id="fullName" name="n" [(ngModel)]="fullName" maxlength="120" autocomplete="name" required>
+          </div>
+          <div class="ds-field">
+            <label class="ds-label" for="username">اسم المستخدم</label>
+            <input class="ds-input" id="username" name="u" [(ngModel)]="username" maxlength="120" autocomplete="username" required>
+          </div>
+          <div class="ds-field">
+            <label class="ds-label" for="password">كلمة المرور</label>
             <span class="pw-wrap">
-              <input name="p" [type]="showPw() ? 'text' : 'password'" [(ngModel)]="password" minlength="8" autocomplete="new-password" required aria-describedby="pw-rule">
+              <input class="ds-input" id="password" name="p" [type]="showPw() ? 'text' : 'password'" [(ngModel)]="password" minlength="8" autocomplete="new-password" required aria-describedby="pw-rule">
               <span role="button" tabindex="0" class="pw-eye" (click)="showPw.set(!showPw())" (keydown.enter)="showPw.set(!showPw()); $event.preventDefault()" (keydown.space)="showPw.set(!showPw()); $event.preventDefault()" [attr.aria-label]="showPw() ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'" [attr.aria-pressed]="showPw()">
                 <i class="fa-solid" [class.fa-eye]="!showPw()" [class.fa-eye-slash]="showPw()" aria-hidden="true"></i>
               </span>
             </span>
-          </label>
-          <p id="pw-rule" class="muted pw-rule">٨ أحرف على الأقل.</p>
-          <label>تأكيد كلمة المرور
-            <input name="c" type="password" [(ngModel)]="confirm" autocomplete="new-password" required>
-          </label>
+            <small class="ds-hint" id="pw-rule">٨ أحرف على الأقل.</small>
+          </div>
+          <div class="ds-field">
+            <label class="ds-label" for="confirm">تأكيد كلمة المرور</label>
+            <input class="ds-input" id="confirm" name="c" type="password" [(ngModel)]="confirm" autocomplete="new-password" required>
+          </div>
 
           @if (mismatch()) { <p class="err" role="alert">كلمتا المرور غير متطابقتين.</p> }
           @if (error()) { <p class="err" role="alert">{{ error() }}</p> }
 
-          <button [disabled]="busy() || alreadyDone() || !username || !fullName || password.length < 8 || mismatch()">
+          <button class="ds-btn ds-primary auth-submit" [disabled]="busy() || alreadyDone() || !username || !fullName || password.length < 8 || mismatch()">
             {{ busy() ? 'جارٍ الإنشاء…' : 'إنشاء حساب المزوّد' }}
           </button>
 
-          @if (alreadyDone()) {
-            <p class="setup-hint">حساب المزوّد موجود بالفعل. <a routerLink="/login">تسجيل الدخول</a></p>
-          }
-          <p class="setup-hint"><a routerLink="/login">لديك حساب؟ سجّل الدخول</a></p>
+          <p class="setup-hint">
+            @if (alreadyDone()) { حساب المزوّد موجود بالفعل. <a routerLink="/login">تسجيل الدخول</a> }
+            @else { لديك حساب؟ <a routerLink="/login">سجّل الدخول</a> }
+          </p>
         </form>
 
         <footer class="login-foot">

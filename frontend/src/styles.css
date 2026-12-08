@@ -657,3 +657,8 @@ h2{font-size:1.05rem;margin:24px 0 10px}
 .totals .wide{width:100%}
 .totals .small{font-size:.8rem;line-height:1.6;margin:0}
 .qty{max-width:92px;padding:7px 9px;border:1px solid var(--field-border);border-radius:9px;background:var(--field-bg);color:var(--ink);font:inherit}
+
+/* Setup card: one field block per line, label above its own field, primary action full width. */
+.auth-pane form.card .ds-field{margin:0}
+.auth-submit{width:100%;margin-top:6px}
+.auth-pane form.card .ds-hint{display:block;margin-top:2px}
