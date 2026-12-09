@@ -151,12 +151,17 @@ public class ReportsController(SupermarketDb db) : ControllerBase
             : Math.Round((todayTotal - yesterdayTotal) / yesterdayTotal * 100m, 1);
 
         var weekStartUnix = todayStartUnix - 6 * 86400;
+        // Group by Cairo calendar day, not UTC day: SoldAtUnix is UTC-based, and Cairo is
+        // UTC+2, so a UTC-day group puts late-night Cairo sales on the wrong bar and the
+        // zero-filled chart below would end yesterday. Shifting by the Cairo offset makes
+        // the bar's dayUnix the Cairo date (dayUnix 20796 == 2026-12-09, matching cairoDate).
+        var cairoOffsetSeconds = (long)tz.GetUtcOffset(nowCairo).TotalSeconds;
         var weekRows = await db.Sales.AsNoTracking()
             .Where(s => s.SoldAtUnix >= weekStartUnix && s.SoldAtUnix < todayEndUnix && s.Status == "Completed")
-            .GroupBy(s => s.SoldAtUnix / 86400).OrderBy(g => g.Key)
+            .GroupBy(s => (s.SoldAtUnix + cairoOffsetSeconds) / 86400).OrderBy(g => g.Key)
             .Select(g => new { dayUnix = g.Key, count = g.Count(), total = g.Sum(s => s.Total) }).ToListAsync();
         // Always 7 bars (Cairo days), zero-filled: the chart must show the whole week, not only days with sales.
-        var todayDayUnix = todayStartUnix / 86400;
+        var todayDayUnix = (todayStartUnix + cairoOffsetSeconds) / 86400;
         var byDay = Enumerable.Range(0, 7).Select(i =>
         {
             var dayUnix = todayDayUnix - 6 + i;
