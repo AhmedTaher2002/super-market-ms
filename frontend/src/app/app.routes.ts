@@ -21,7 +21,8 @@ export const routes: Routes = [
       { path: 'stock', loadComponent: () => import('./features/stock/stock').then((m) => m.StockPage) },
       { path: 'stock/transfers', loadComponent: () => import('./features/stock/transfers').then((m) => m.TransfersPage) },
       { path: 'stock/warehouses', loadComponent: () => import('./features/stock/warehouses').then((m) => m.WarehousesPage) },
-      { path: 'shifts', loadComponent: () => import('./features/stock/shifts').then((m) => m.ShiftsPage) },
+      // No 'shifts' route: shifts were abolished by the owner's decision (2026-12-09).
+      // The backend shift endpoints stay for old audit data; the screen is hidden.
       { path: 'purchasing', loadComponent: () => import('./features/purchasing/purchasing').then((m) => m.PurchasingPage) },
       { path: 'reports', loadComponent: () => import('./features/reports/reports').then((m) => m.ReportsPage) },
       { path: 'account', loadComponent: () => import('./features/account/account').then((m) => m.AccountPage) },

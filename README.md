@@ -1,6 +1,8 @@
 # Enterprise Supermarket Management System
 
-Windows Desktop POS + Angular management dashboard, running on one local server and one database inside the supermarket, with no internet dependency for selling.
+Windows Desktop POS + Angular management dashboard, running on one local server and one database inside the supermarket.
+
+Offline note (mini offline, not full PWA): the POS caches scanned products locally, and cash sales made while offline are queued in the browser and synced in order when the connection returns (no duplicates — only synced sales leave the queue). Card and credit sales need a connection. Other screens need the API.
 
 One business, several warehouses, several cashier terminals. Not a multi-tenant product.
 
