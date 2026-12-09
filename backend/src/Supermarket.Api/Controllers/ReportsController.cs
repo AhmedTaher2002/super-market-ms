@@ -151,10 +151,18 @@ public class ReportsController(SupermarketDb db) : ControllerBase
             : Math.Round((todayTotal - yesterdayTotal) / yesterdayTotal * 100m, 1);
 
         var weekStartUnix = todayStartUnix - 6 * 86400;
-        var byDay = await db.Sales.AsNoTracking()
+        var weekRows = await db.Sales.AsNoTracking()
             .Where(s => s.SoldAtUnix >= weekStartUnix && s.SoldAtUnix < todayEndUnix && s.Status == "Completed")
             .GroupBy(s => s.SoldAtUnix / 86400).OrderBy(g => g.Key)
             .Select(g => new { dayUnix = g.Key, count = g.Count(), total = g.Sum(s => s.Total) }).ToListAsync();
+        // Always 7 bars (Cairo days), zero-filled: the chart must show the whole week, not only days with sales.
+        var todayDayUnix = todayStartUnix / 86400;
+        var byDay = Enumerable.Range(0, 7).Select(i =>
+        {
+            var dayUnix = todayDayUnix - 6 + i;
+            var row = weekRows.FirstOrDefault(r => r.dayUnix == dayUnix);
+            return new { dayUnix, count = row?.count ?? 0, total = row?.total ?? 0m };
+        }).ToList();
 
         var topRows = await TopProductRows(DateTimeOffset.UtcNow.AddDays(-29), DateTimeOffset.UtcNow, 5);
 
