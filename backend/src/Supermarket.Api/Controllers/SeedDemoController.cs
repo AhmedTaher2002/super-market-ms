@@ -15,7 +15,7 @@ namespace Supermarket.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/v1/admin")]
-[AllowAnonymous]
+[Authorize(Policy = "SuperAdmin")]
 public class SeedDemoController(IConfiguration cfg) : ControllerBase
 {
     /// <summary>Clears the installation so first-run setup is open again. Token-guarded, same switch as seeding.</summary>

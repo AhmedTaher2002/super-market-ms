@@ -60,19 +60,17 @@ public class SalesController(SupermarketDb db, ICurrentUser me) : ControllerBase
             saleWarehouseId = warehouse.Id;
         }
 
-        // A till may say which drawer it is. When it does, the sale is stamped with the till and with the shift that is
-        // open on it, so the drawer's count can be checked against the cash that actually came in. No open shift is not
-        // a reason to refuse a sale: the sale still happens, it is simply not counted in any drawer.
-        int? saleTillId = null, saleShiftId = null;
+        // A till may say which drawer it is. When it does, the sale is stamped with the till.
+        // Shifts were abolished by the owner's decision (2026-12-09): selling needs login only,
+        // no open shift, blind count or shift close ever blocks a sale, so ShiftId stays null.
+        // The shift endpoints stay in the backend for old audit data; the UI no longer shows them.
+        int? saleTillId = null;
         if (req.TillId is int tillId)
         {
             var till = await db.Tills.AsNoTracking().FirstOrDefaultAsync(t => t.Id == tillId);
             if (till is null) return Problem(statusCode: 404, title: "خزنة غير موجودة", detail: $"الخزنة {tillId} غير موجودة.");
             if (!till.IsActive) return Problem(statusCode: 409, title: "خزنة موقوفة", detail: till.Name);
             saleTillId = till.Id;
-            saleShiftId = await db.Shifts.AsNoTracking()
-                .Where(sh => sh.TillId == till.Id && sh.Status == ShiftStatus.Open)
-                .Select(sh => (int?)sh.Id).FirstOrDefaultAsync();
         }
 
         foreach (var item in req.Lines)
@@ -157,7 +155,7 @@ public class SalesController(SupermarketDb db, ICurrentUser me) : ControllerBase
             CustomerId = req.CustomerId,
             WarehouseId = saleWarehouseId,
             TillId = saleTillId,
-            ShiftId = saleShiftId,
+            ShiftId = null,
             CashierName = me.Username,
             Subtotal = Math.Round(subtotal, 2),
             Discount = req.Discount,

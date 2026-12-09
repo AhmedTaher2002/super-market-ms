@@ -37,7 +37,9 @@ public class AuthController(SupermarketDb db, IPasswordHasher hasher, ITokenIssu
             return Problem(statusCode: 409, title: "تم الإعداد بالفعل", detail: "يوجد حساب Super Admin بالفعل.");
 
         var expected = cfg["Setup:Token"];
-        if (!string.IsNullOrEmpty(expected) && req.SetupToken != expected)
+        if (string.IsNullOrWhiteSpace(expected))
+            return Problem(statusCode: 503, title: "الإعداد الأولي معطّل", detail: "حدّد Setup:Token في إعدادات الخادم قبل إنشاء أول SuperAdmin.");
+        if (req.SetupToken != expected)
             return Problem(statusCode: 403, title: "رمز الإعداد غير صحيح", detail: "تحقق من رمز الإعداد في إعدادات الخادم.");
 
         if (string.IsNullOrWhiteSpace(req.Username) || req.Password is null || req.Password.Length < 8)

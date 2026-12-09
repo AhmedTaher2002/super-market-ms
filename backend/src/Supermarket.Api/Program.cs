@@ -13,12 +13,22 @@ using Supermarket.Infrastructure.Persistence;
 var builder = WebApplication.CreateBuilder(args);
 var cfg = builder.Configuration;
 
+// Fail fast on empty production settings: an empty string is not null, so a
+// "?? throw" check alone would let it through and fail later with a vague error.
+var connectionString = cfg.GetConnectionString("Default");
+if (string.IsNullOrWhiteSpace(connectionString))
+    throw new InvalidOperationException("ConnectionStrings:Default is missing or empty");
+var jwtKey = cfg["Jwt:Key"];
+if (string.IsNullOrWhiteSpace(jwtKey))
+    throw new InvalidOperationException("Jwt:Key is missing or empty");
+if (jwtKey.Length < 32) throw new InvalidOperationException("Jwt:Key must be at least 32 characters");
+
 builder.Services.AddDbContext<SupermarketDb>(o =>
 {
     if (string.Equals(cfg["Database:Provider"], "Sqlite", StringComparison.OrdinalIgnoreCase))
-        o.UseSqlite(cfg.GetConnectionString("Default") ?? "Data Source=supermarket.db");
+        o.UseSqlite(connectionString);
     else
-        o.UseSqlServer(cfg.GetConnectionString("Default") ?? throw new InvalidOperationException("ConnectionStrings:Default is missing"));
+        o.UseSqlServer(connectionString);
 });
 builder.Services.AddScoped<ISupermarketDbContext>(sp => sp.GetRequiredService<SupermarketDb>());
 builder.Services.AddSingleton<IPasswordHasher, PasswordHasher>();
@@ -30,8 +40,7 @@ builder.Services.AddScoped<ICurrentUser>(sp => sp.GetRequiredService<HttpCurrent
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {
-    var key = cfg["Jwt:Key"] ?? throw new InvalidOperationException("Jwt:Key is missing");
-    if (key.Length < 32) throw new InvalidOperationException("Jwt:Key must be at least 32 characters");
+    var key = jwtKey;
     o.TokenValidationParameters = new TokenValidationParameters
     {
         ValidateIssuer = true,

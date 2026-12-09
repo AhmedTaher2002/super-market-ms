@@ -39,7 +39,7 @@ export const NAVIGATION: NavSection[] = [
     { path: '/stock', label: 'أرصدة وحركة المخزون', icon: 'fa-warehouse', screen: 'stock', exact: true },
     { path: '/stock/transfers', label: 'التحويل بين المستودعات', icon: 'fa-right-left', screen: 'transfers' },
     { path: '/stock/warehouses', label: 'المستودعات', icon: 'fa-warehouse', screen: 'warehouses' },
-    { path: '/shifts', label: 'الورديات', icon: 'fa-cash-register', screen: 'shifts' },
+    // No shifts link: shifts were abolished by the owner's decision (2026-12-09).
   ] },
 
   // Buying: the order, then who it came from.

@@ -704,3 +704,17 @@ h2{font-size:1.05rem;margin:24px 0 10px}
 @media (max-width: 640px) {
   .shift-actions .ds-btn { flex: 1 1 100%; }
 }
+
+/* P0 fixes (2026-12-09): sale-success overlay, offline banner, dashboard bars, report filter bar */
+.sale-success{background:var(--ok);border:1px solid var(--ok-border);border-radius:var(--r);padding:18px;display:grid;gap:6px;animation:pop .25s ease-out}
+.sale-success-title{font-size:1.3rem;font-weight:800}
+.sale-change{font-size:1.6rem;font-weight:800}
+.sale-actions{display:flex;gap:10px;margin-top:8px;flex-wrap:wrap}
+.offline-banner{background:var(--warn);border:1px solid var(--gold);border-radius:12px;padding:10px 14px;font-weight:600}
+.filter-bar{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--card-border);border-radius:12px;padding:12px 14px;box-shadow:var(--shadow);margin:12px 0}
+.filter-bar label{display:grid;gap:4px;font-size:.9rem;color:var(--mut)}
+.dash-bars{display:flex;align-items:flex-end;gap:10px;min-height:120px;background:var(--card);border:1px solid var(--card-border);border-radius:var(--r);padding:16px;box-shadow:var(--shadow)}
+.dash-bar-col{flex:1;display:grid;gap:4px;justify-items:center;align-content:end;min-height:100px}
+.dash-bar{width:100%;max-width:48px;background:var(--grad);border-radius:6px 6px 0 0}
+a.tile.dash-alert{text-decoration:none;color:inherit}
+a.tile.dash-alert:hover{box-shadow:var(--shadow-up);transform:translateY(-2px)}
