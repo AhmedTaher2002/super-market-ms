@@ -14,6 +14,9 @@
     <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.*" />
     <PackageReference Include="Microsoft.IdentityModel.Tokens" Version="8.*" />
     <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.*" />
+    <!-- Pulled in transitively by the identity packages; 10.0.2 carries CVE-2026-128145 (denial of service).
+         Pinned here so the build resolves the patched version rather than whatever the transitive graph picked. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Persistence/DefaultCatalog/default-catalog.json" LogicalName="Supermarket.Infrastructure.DefaultCatalog.default-catalog.json" />
