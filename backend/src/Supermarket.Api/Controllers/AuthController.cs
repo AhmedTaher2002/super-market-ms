@@ -79,8 +79,13 @@ public class AuthController(SupermarketDb db, IPasswordHasher hasher, ITokenIssu
         var user = await db.Users.FirstOrDefaultAsync(u => u.Username.ToLower() == key || (u.Email != null && u.Email.ToLower() == key));
         if (user is null) return GenericFailure();
 
+        // A locked account answers exactly like a wrong password. Saying "this account exists and is locked" is an
+        // account-enumeration oracle; the lock still reaches the audit log for the owner.
         if (user.LockedUntil is { } until && until > DateTimeOffset.UtcNow)
-            return Problem(statusCode: 403, title: "الحساب مقفل مؤقتاً", detail: $"حاول بعد {Math.Max(1, (int)(until - DateTimeOffset.UtcNow).TotalMinutes)} دقيقة.");
+        {
+            log.LogWarning("Sign-in refused for a locked account: user {UserId}", user.Id);
+            return GenericFailure();
+        }
 
         if (!user.IsActive) return GenericFailure();
 
@@ -227,6 +232,8 @@ public class AuthController(SupermarketDb db, IPasswordHasher hasher, ITokenIssu
         return RoleDefaults.For(user.RoleCode).Concat(grants).Where(ceiling.Contains).Distinct().OrderBy(x => x).ToArray();
     }
 
+    /// <summary>One answer for every credential failure: wrong password, unknown user, inactive account, locked
+    /// account. 401, because the caller is not authenticated, and never a message that tells the cases apart.</summary>
     private IActionResult GenericFailure() =>
-        Problem(statusCode: 403, title: "تعذر تسجيل الدخول", detail: "تحقق من بيانات الدخول.");
+        Problem(statusCode: 401, title: "تعذر تسجيل الدخول", detail: "تحقق من بيانات الدخول.");
 }

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Supermarket.Application.Abstractions;
 using Supermarket.Infrastructure.Persistence;
 
 namespace Supermarket.Api.Controllers;
@@ -8,11 +9,15 @@ namespace Supermarket.Api.Controllers;
 [ApiController]
 [Route("api/v1/reports")]
 [Authorize(Policy = "Staff")]
-public class ReportsController(SupermarketDb db) : ControllerBase
+public class ReportsController(SupermarketDb db, ICurrentUser me) : ControllerBase
 {
+    /// <summary>Owner and Super Admin hold every permission by role; everyone else needs the key on their token.</summary>
+    private bool Can(string permission) => me.IsSuperAdmin || me.IsOwner || me.Permissions.Contains(permission);
+
     [HttpGet("sales-summary")]
     public async Task<IActionResult> SalesSummary([FromQuery] DateTimeOffset? from, [FromQuery] DateTimeOffset? to)
     {
+        if (!Can("reports.sales")) return Problem(statusCode: 403, title: "لا تملك صلاحية تقارير المبيعات");
         var start = from ?? DateTimeOffset.UtcNow.Date.AddDays(-6);
         var end = to ?? DateTimeOffset.UtcNow;
         if (end <= start) return Problem(statusCode: 400, title: "نطاق زمني غير صحيح");
@@ -62,6 +67,7 @@ public class ReportsController(SupermarketDb db) : ControllerBase
     [HttpGet("top-products")]
     public async Task<IActionResult> TopProducts([FromQuery] DateTimeOffset? from, [FromQuery] DateTimeOffset? to, [FromQuery] int take = 20)
     {
+        if (!Can("reports.sales")) return Problem(statusCode: 403, title: "لا تملك صلاحية تقارير المبيعات");
         var start = from ?? DateTimeOffset.UtcNow.Date.AddDays(-29);
         var end = to ?? DateTimeOffset.UtcNow;
         var startUnix = start.ToUnixTimeSeconds();
@@ -95,6 +101,7 @@ public class ReportsController(SupermarketDb db) : ControllerBase
     [HttpGet("low-stock")]
     public async Task<IActionResult> LowStock([FromQuery] decimal threshold = 5, [FromQuery] int take = 100)
     {
+        if (!Can("reports.inventory")) return Problem(statusCode: 403, title: "لا تملك صلاحية تقارير المخزون");
         var rows = await db.StockOnHands.AsNoTracking()
             .Join(db.Products.AsNoTracking(), s => s.ProductId, p => p.Id, (s, p) => new { s, p })
             .Where(x => x.p.IsActive && x.s.Quantity <= threshold)

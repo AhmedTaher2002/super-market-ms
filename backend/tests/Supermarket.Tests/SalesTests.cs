@@ -11,14 +11,15 @@ namespace Supermarket.Tests;
 
 public class SalesTests
 {
-    private sealed class FakeUser : ICurrentUser
+    /// <summary>The permissions a real role holds, not an empty set: the controllers now check them.</summary>
+    private sealed class FakeUser(string role = "Cashier") : ICurrentUser
     {
         public int? UserId => 1;
         public string? Username => "cashier1";
-        public string? Role => "Cashier";
-        public IReadOnlyCollection<string> Permissions => Array.Empty<string>();
-        public bool IsSuperAdmin => false;
-        public bool IsOwner => false;
+        public string? Role => role;
+        public IReadOnlyCollection<string> Permissions => Supermarket.Api.Security.RoleDefaults.For(role);
+        public bool IsSuperAdmin => role == "SuperAdmin";
+        public bool IsOwner => role == "Owner";
     }
 
     private static async Task<(SupermarketDb db, int productId, string barcode)> SeedAsync(SqliteConnection connection, decimal stock)

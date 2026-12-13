@@ -19,9 +19,13 @@ public class TransfersController(SupermarketDb db, ICurrentUser me) : Controller
 
     private bool CanTransfer => me.IsSuperAdmin || me.IsOwner || me.Permissions.Contains("transfers.create");
 
+    /// <summary>Owner and Super Admin hold every permission by role; everyone else needs the key on their token.</summary>
+    private bool Can(string permission) => me.IsSuperAdmin || me.IsOwner || me.Permissions.Contains(permission);
+
     [HttpGet]
     public async Task<IActionResult> List([FromQuery] int take = 50)
     {
+        if (!Can("inventory.view")) return Problem(statusCode: 403, title: "لا تملك صلاحية عرض المخزون");
         var rows = await db.StockTransfers.AsNoTracking().OrderByDescending(t => t.Id).Take(Math.Clamp(take, 1, 200))
             .Select(t => new
             {
@@ -45,6 +49,7 @@ public class TransfersController(SupermarketDb db, ICurrentUser me) : Controller
     [HttpGet("{id:int}")]
     public async Task<IActionResult> Detail(int id)
     {
+        if (!Can("inventory.view")) return Problem(statusCode: 403, title: "لا تملك صلاحية عرض المخزون");
         var transfer = await db.StockTransfers.AsNoTracking().Include(t => t.Lines).FirstOrDefaultAsync(t => t.Id == id);
         if (transfer is null) return NotFound();
         var ids = transfer.Lines.Select(l => l.ProductId).ToList();

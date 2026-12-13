@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -16,14 +18,25 @@ namespace Supermarket.Api.Controllers;
 [ApiController]
 [Route("api/v1/admin")]
 [AllowAnonymous]
-public class SeedDemoController(IConfiguration cfg) : ControllerBase
+public class SeedDemoController(IConfiguration cfg, IWebHostEnvironment env) : ControllerBase
 {
+    /// <summary>These endpoints exist to measure a throwaway demo database and to reset it. They are not part of the
+    /// product: they answer only on the development path, and only when a token is configured for them.</summary>
+    private bool Disabled(out string? expected)
+    {
+        expected = cfg["Seed:Token"];
+        return !env.IsDevelopment() || string.IsNullOrWhiteSpace(expected);
+    }
+
+    /// <summary>Compares in constant time: a token that is checked byte by byte leaks its prefix in the timing.</summary>
+    private static bool TokenMatches(string expected, string? provided) =>
+        provided is not null && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(provided), Encoding.UTF8.GetBytes(expected));
+
     /// <summary>Clears the installation so first-run setup is open again. Token-guarded, same switch as seeding.</summary>
     [HttpPost("reset-setup")]
     public async Task<IActionResult> ResetSetup([FromHeader(Name = "X-Seed-Token")] string? token)
     {
-        var expected = cfg["Seed:Token"];
-        if (string.IsNullOrWhiteSpace(expected) || token != expected) return NotFound();
+        if (Disabled(out var expected) || !TokenMatches(expected!, token)) return NotFound();
 
         var connection = cfg.GetConnectionString("Default");
         if (string.IsNullOrWhiteSpace(connection)) return Problem(statusCode: 500, title: "Connection string missing");
@@ -60,9 +73,7 @@ public class SeedDemoController(IConfiguration cfg) : ControllerBase
     [HttpPost("seed-demo")]
     public async Task<IActionResult> Seed([FromHeader(Name = "X-Seed-Token")] string? token, [FromQuery] int count = 50000, [FromQuery] int lookups = 1000)
     {
-        var expected = cfg["Seed:Token"];
-        if (string.IsNullOrWhiteSpace(expected) || token != expected)
-            return NotFound();
+        if (Disabled(out var expected) || !TokenMatches(expected!, token)) return NotFound();
         var connection = cfg.GetConnectionString("Demo");
         if (string.IsNullOrWhiteSpace(connection))
             return Problem(statusCode: 500, title: "Demo connection string missing");

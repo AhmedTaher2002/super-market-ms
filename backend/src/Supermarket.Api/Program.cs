@@ -32,6 +32,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
 {
     var key = cfg["Jwt:Key"] ?? throw new InvalidOperationException("Jwt:Key is missing");
     if (key.Length < 32) throw new InvalidOperationException("Jwt:Key must be at least 32 characters");
+    // The development key is in git. It must never sign a token a real installation accepts.
+    if (!builder.Environment.IsDevelopment() && key.Contains("dev-only-key", StringComparison.OrdinalIgnoreCase))
+        throw new InvalidOperationException("Jwt:Key is the development key; this environment needs its own secret.");
     o.TokenValidationParameters = new TokenValidationParameters
     {
         ValidateIssuer = true,
@@ -41,6 +44,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
         ValidIssuer = "supermarket",
         ValidAudience = "supermarket",
         IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key)),
+        // Only the algorithm this issuer signs with is accepted. Without this list the handler may accept any
+        // algorithm an incoming token names.
+        ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
         ClockSkew = TimeSpan.FromSeconds(30)
     };
 });
@@ -59,9 +65,36 @@ builder.Services.AddRateLimiter(o =>
 });
 builder.Services.AddControllers();
 builder.Services.AddProblemDetails();
-builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod()));
+// The dashboard is served from this same origin, so no cross-origin caller needs access by default. A deployment
+// that really needs one names it in Cors:AllowedOrigins. Never a wildcard: any page a cashier opens could
+// otherwise call this API with whatever it can reach.
+var allowedOrigins = cfg.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
+{
+    if (allowedOrigins.Length > 0) p.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod();
+}));
 
 var app = builder.Build();
+
+// Nothing that reaches the browser may learn how the server is built: an unhandled exception answers with a plain
+// problem document, never a stack trace, a SQL fragment or a file path.
+app.UseExceptionHandler();
+
+// Every response carries the headers that stop the browser sniffing a type, framing the app, or leaking the
+// address of the page the cashier came from.
+app.Use(async (ctx, next) =>
+{
+    var headers = ctx.Response.Headers;
+    headers["X-Content-Type-Options"] = "nosniff";
+    headers["X-Frame-Options"] = "DENY";
+    headers["Referrer-Policy"] = "no-referrer";
+    headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()";
+    headers["Content-Security-Policy"] =
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; " +
+        "font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
+    await next();
+});
+
 app.UseCors();
 app.UseRateLimiter();
 app.UseAuthentication();

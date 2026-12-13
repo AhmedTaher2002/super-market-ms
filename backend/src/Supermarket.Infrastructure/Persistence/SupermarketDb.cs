@@ -49,8 +49,10 @@ public class SupermarketDb(DbContextOptions<SupermarketDb> options) : DbContext(
 
     /// <summary>The warehouse stock goes to when nothing else is chosen: receipts, adjustments and sales all fall back
     /// to it. It is the row every existing balance was moved into when warehouses were introduced.</summary>
-    public Task<int> DefaultWarehouseIdAsync(CancellationToken ct = default) =>
-        Warehouses.Where(w => w.IsDefault).Select(w => w.Id).FirstAsync(ct);
+    /// <summary>A database with no default warehouse answers 0, the unassigned bucket, instead of throwing: a
+    /// missing default warehouse is a configuration gap, and it must not turn a sale into a 500.</summary>
+    public async Task<int> DefaultWarehouseIdAsync(CancellationToken ct = default) =>
+        await Warehouses.Where(w => w.IsDefault).Select(w => (int?)w.Id).FirstOrDefaultAsync(ct) ?? 0;
 
     protected override void OnModelCreating(ModelBuilder b)
     {
