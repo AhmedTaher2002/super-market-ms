@@ -103,6 +103,14 @@ using (var scope = app.Services.CreateScope())
         else await db.Database.MigrateAsync();
     }
     await Seeder.EnsureAsync(db);
+
+    // Demo accounts exist only on the development path. A production installation seeds roles and
+    // permissions and nothing else, and its first account comes from the first-run screen.
+    if (app.Environment.IsDevelopment())
+    {
+        var hasher = scope.ServiceProvider.GetRequiredService<Supermarket.Application.Abstractions.IPasswordHasher>();
+        await DemoUsers.EnsureAsync(db, hasher);
+    }
 }
 
 app.Run();

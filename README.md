@@ -19,6 +19,20 @@ Phase 1 (discovery and analysis) is complete: the six design documents are in [`
 
 Phase 2 (foundation) is in progress: solution structure, identity, authorization and licensing, design system, shell, administration area, backup, audit, and the deployment to MonsterASP.
 
+## Demo accounts
+
+Development only. The API creates these three on startup when `ASPNETCORE_ENVIRONMENT=Development`;
+a production installation seeds the roles and permissions and nothing else, and its first account is
+made through the first-run setup screen.
+
+| Account | Username | Password | Role | What it can do |
+| --- | --- | --- | --- | --- |
+| Platform admin | `superadmin` | `Passw0rd!` | SuperAdmin | Licence, tenants, the vendor screens |
+| Shop owner | `owner` | `Passw0rd!` | Owner | The whole shop: catalogue, stock, purchasing, staff, settings |
+| Cashier | `cashier` | `Passw0rd!` | Cashier | Point of sale and shifts only |
+
+The interface is Arabic and right to left; the accounts are the same three whatever the language.
+
 ## Stack
 
 - Backend: ASP.NET Core (.NET 10 LTS), EF Core, SQL Server (SQLite for tests), Clean Architecture with four projects.
