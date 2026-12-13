@@ -18,9 +18,13 @@ public class PurchasingController(SupermarketDb db, ICurrentUser me) : Controlle
     public record ReceiptLine(int ProductId, decimal Quantity, decimal UnitCost, string? SupplierBarcode);
     public record ReceiptRequest(int? PurchaseOrderId, int SupplierId, string? Notes, List<ReceiptLine> Lines, int? WarehouseId = null);
 
+    /// <summary>Owner and Super Admin hold every permission by role; everyone else needs the key on their token.</summary>
+    private bool Can(string permission) => me.IsSuperAdmin || me.IsOwner || me.Permissions.Contains(permission);
+
     [HttpGet("purchase-orders")]
     public async Task<IActionResult> Orders([FromQuery] string? status, [FromQuery] int take = 50)
     {
+        if (!Can("purchasing.view")) return Problem(statusCode: 403, title: "لا تملك صلاحية عرض المشتريات");
         var query = db.PurchaseOrders.AsNoTracking();
         if (!string.IsNullOrWhiteSpace(status)) query = query.Where(o => o.Status == status);
         var rows = await query.OrderByDescending(o => o.Id).Take(Math.Clamp(take, 1, 200))
@@ -32,6 +36,7 @@ public class PurchasingController(SupermarketDb db, ICurrentUser me) : Controlle
     [HttpGet("purchase-orders/{id:int}")]
     public async Task<IActionResult> Order(int id)
     {
+        if (!Can("purchasing.view")) return Problem(statusCode: 403, title: "لا تملك صلاحية عرض المشتريات");
         var order = await db.PurchaseOrders.AsNoTracking().Include(o => o.Lines).FirstOrDefaultAsync(o => o.Id == id);
         if (order is null) return NotFound();
         return Ok(new
@@ -44,6 +49,7 @@ public class PurchasingController(SupermarketDb db, ICurrentUser me) : Controlle
     [HttpPost("purchase-orders")]
     public async Task<IActionResult> CreateOrder(OrderRequest req)
     {
+        if (!Can("purchasing.order")) return Problem(statusCode: 403, title: "لا تملك صلاحية أوامر الشراء");
         if (req.Lines is null || req.Lines.Count == 0)
             return Problem(statusCode: 400, title: "لا توجد بنود", detail: "أمر الشراء يحتاج بنداً واحداً على الأقل.");
         if (!await db.Suppliers.AnyAsync(s => s.Id == req.SupplierId && s.IsActive))
@@ -73,6 +79,7 @@ public class PurchasingController(SupermarketDb db, ICurrentUser me) : Controlle
     [HttpPost("purchase-orders/{id:int}/cancel")]
     public async Task<IActionResult> CancelOrder(int id)
     {
+        if (!Can("purchasing.order")) return Problem(statusCode: 403, title: "لا تملك صلاحية أوامر الشراء");
         var order = await db.PurchaseOrders.Include(o => o.Lines).FirstOrDefaultAsync(o => o.Id == id);
         if (order is null) return NotFound();
         if (order.Lines.Any(l => l.ReceivedQuantity > 0))
@@ -85,6 +92,7 @@ public class PurchasingController(SupermarketDb db, ICurrentUser me) : Controlle
     [HttpGet("goods-receipts")]
     public async Task<IActionResult> Receipts([FromQuery] int take = 50)
     {
+        if (!Can("purchasing.view")) return Problem(statusCode: 403, title: "لا تملك صلاحية عرض المشتريات");
         var rows = await db.GoodsReceipts.AsNoTracking().OrderByDescending(r => r.Id).Take(Math.Clamp(take, 1, 200))
             .Select(r => new { r.Id, r.Number, r.SupplierId, r.PurchaseOrderId, r.ReceivedAt, lineCount = r.Lines.Count })
             .ToListAsync();
@@ -95,6 +103,7 @@ public class PurchasingController(SupermarketDb db, ICurrentUser me) : Controlle
     [HttpPost("goods-receipts")]
     public async Task<IActionResult> Receive(ReceiptRequest req)
     {
+        if (!Can("purchasing.receive")) return Problem(statusCode: 403, title: "لا تملك صلاحية استلام البضاعة");
         if (req.Lines is null || req.Lines.Count == 0)
             return Problem(statusCode: 400, title: "لا توجد بنود", detail: "إذن الاستلام يحتاج بنداً واحداً على الأقل.");
         var supplier = await db.Suppliers.AsNoTracking().FirstOrDefaultAsync(s => s.Id == req.SupplierId);
@@ -188,6 +197,7 @@ public class PurchasingController(SupermarketDb db, ICurrentUser me) : Controlle
     [HttpGet("stock")]
     public async Task<IActionResult> Stock([FromQuery] string? q, [FromQuery] int? warehouseId, [FromQuery] bool onlyPositive = true, [FromQuery] int take = 100)
     {
+        if (!Can("inventory.view")) return Problem(statusCode: 403, title: "لا تملك صلاحية عرض المخزون");
         var wid = warehouseId ?? await db.DefaultWarehouseIdAsync();
         var query = db.StockOnHands.AsNoTracking().Where(s => s.WarehouseId == wid)
             .Join(db.Products.AsNoTracking(), s => s.ProductId, p => p.Id, (s, p) => new { s, p });

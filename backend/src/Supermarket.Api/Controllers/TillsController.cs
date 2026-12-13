@@ -22,6 +22,9 @@ public class TillsController(SupermarketDb db, ICurrentUser me) : ControllerBase
 
     private bool CanEdit => me.IsSuperAdmin || me.IsOwner || me.Permissions.Contains("warehouses.edit");
 
+    /// <summary>Owner and Super Admin hold every permission by role; everyone else needs the key on their token.</summary>
+    private bool Can(string permission) => me.IsSuperAdmin || me.IsOwner || me.Permissions.Contains(permission);
+
     /// <summary>Every till with the shift that is open on it right now, if any, and the cash rung on it so far.</summary>
     [HttpGet("tills")]
     public async Task<IActionResult> Tills()
@@ -102,6 +105,7 @@ public class TillsController(SupermarketDb db, ICurrentUser me) : ControllerBase
     [HttpPost("tills/{id:int}/shifts")]
     public async Task<IActionResult> OpenShift(int id, OpenShiftRequest req)
     {
+        if (!Can("pos.session")) return Problem(statusCode: 403, title: "لا تملك صلاحية فتح الوردية");
         var till = await db.Tills.AsNoTracking().FirstOrDefaultAsync(t => t.Id == id);
         if (till is null) return Problem(statusCode: 404, title: "خزنة غير موجودة", detail: $"الخزنة {id} غير موجودة.");
         if (!till.IsActive) return Problem(statusCode: 409, title: "خزنة موقوفة", detail: till.Name);
@@ -128,6 +132,7 @@ public class TillsController(SupermarketDb db, ICurrentUser me) : ControllerBase
     [HttpPost("shifts/{id:int}/close")]
     public async Task<IActionResult> CloseShift(int id, CloseShiftRequest req)
     {
+        if (!Can("pos.session")) return Problem(statusCode: 403, title: "لا تملك صلاحية إغلاق الوردية");
         var shift = await db.Shifts.FirstOrDefaultAsync(s => s.Id == id);
         if (shift is null) return NotFound();
         if (shift.Status != ShiftStatus.Open)

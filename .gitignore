@@ -22,3 +22,6 @@ deploy/**/out/
 
 # Local run output
 src/Supermarket.Api/wwwroot/
+
+# Local database snapshots
+*.db.bak

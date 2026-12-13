@@ -16,9 +16,16 @@ public class SalesController(SupermarketDb db, ICurrentUser me) : ControllerBase
     public record SaleLineRequest(string? Barcode, int? ProductId, decimal Quantity, decimal? UnitPrice, decimal Discount, bool? FreeLine = null);
     public record SaleRequest(int? CustomerId, string PaymentMethod, decimal Paid, decimal Discount, List<SaleLineRequest> Lines, int? WarehouseId = null, int? TillId = null);
 
+    /// <summary>Owner and Super Admin hold every permission by role; everyone else needs the key on their token.</summary>
+    private bool Can(string permission) => me.IsSuperAdmin || me.IsOwner || me.Permissions.Contains(permission);
+
+    /// <summary>BR-T-3: a discount above this share of the line, or of the invoice, needs the approval permission.</summary>
+    private const decimal DiscountApprovalThresholdPercent = 5m;
+
     [HttpGet("sales")]
     public async Task<IActionResult> Sales([FromQuery] int take = 50)
     {
+        if (!Can("sales.view")) return Problem(statusCode: 403, title: "لا تملك صلاحية عرض الفواتير");
         var rows = await db.Sales.AsNoTracking().OrderByDescending(s => s.Id).Take(Math.Clamp(take, 1, 200))
             .Select(s => new { s.Id, s.Number, s.SoldAt, s.Total, s.Paid, s.Change, s.PaymentMethod, s.Status, lineCount = s.Lines.Count })
             .ToListAsync();
@@ -28,6 +35,7 @@ public class SalesController(SupermarketDb db, ICurrentUser me) : ControllerBase
     [HttpGet("sales/{id:int}")]
     public async Task<IActionResult> Sale(int id)
     {
+        if (!Can("sales.view")) return Problem(statusCode: 403, title: "لا تملك صلاحية عرض الفواتير");
         var sale = await db.Sales.AsNoTracking().Include(s => s.Lines).FirstOrDefaultAsync(s => s.Id == id);
         if (sale is null) return NotFound();
         return Ok(new
@@ -42,6 +50,7 @@ public class SalesController(SupermarketDb db, ICurrentUser me) : ControllerBase
     [HttpPost("sales")]
     public async Task<IActionResult> Create(SaleRequest req)
     {
+        if (!Can("pos.sell")) return Problem(statusCode: 403, title: "لا تملك صلاحية البيع على نقطة البيع");
         if (req.Lines is null || req.Lines.Count == 0)
             return Problem(statusCode: 400, title: "السلة فارغة", detail: "لا يمكن إتمام بيع بلا بنود.");
         var method = string.IsNullOrWhiteSpace(req.PaymentMethod) ? PaymentMethods.Cash : req.PaymentMethod;
@@ -105,7 +114,14 @@ public class SalesController(SupermarketDb db, ICurrentUser me) : ControllerBase
                 return Problem(statusCode: 409, title: "رصيد غير كافٍ",
                     detail: $"{product.Name}: المتاح {available - alreadyInCart:0.###}، المطلوب {item.Quantity:0.###}.");
 
+            // The shelf price is the price. A caller may send another one only with the price-override permission:
+            // a number that arrives from the till is not authority to change what the product sells for, and a
+            // negative one is never a price.
             var unitPrice = item.UnitPrice ?? product.BasePrice;
+            if (unitPrice < 0) return Problem(statusCode: 400, title: "سعر غير صحيح", detail: "سعر البند لا يكون سالباً.");
+            if (unitPrice != product.BasePrice && !Can("sales.price-override"))
+                return Problem(statusCode: 403, title: "لا تملك صلاحية تعديل السعر",
+                    detail: $"سعر «{product.Name}» على الرف {product.BasePrice:0.##}، ولا يمكن بيعه بـ {unitPrice:0.##} بدون صلاحية تعديل السعر.");
 
             // Zero means "price not set", not "free". A product that ships with no price can be stocked
             // and counted, but it cannot be sold until someone sets a price. A deliberately free line is
@@ -120,7 +136,12 @@ public class SalesController(SupermarketDb db, ICurrentUser me) : ControllerBase
                         detail: $"الصنف «{product.Name}» بلا سعر بيع، ولا يمكن بيعه بهذا الشكل. حدّد سعره من شاشة المنتجات ثم أعد المحاولة. السطر المجاني يحتاج اعتماد صلاحية «تعديل السعر».");
             }
 
-            var lineTotal = Math.Round(unitPrice * item.Quantity, 2) - item.Discount;
+            var gross = Math.Round(unitPrice * item.Quantity, 2);
+            if (item.Discount < 0) return Problem(statusCode: 400, title: "خصم غير صحيح", detail: "الخصم لا يكون سالباً.");
+            if (item.Discount > 0 && gross > 0 && item.Discount * 100m / gross > DiscountApprovalThresholdPercent && !Can("sales.discount-approve"))
+                return Problem(statusCode: 403, title: "الخصم يحتاج اعتماداً",
+                    detail: $"خصم {item.Discount:0.##} على «{product.Name}» يتجاوز {DiscountApprovalThresholdPercent:0.#}% ويحتاج صلاحية اعتماد الخصم.");
+            var lineTotal = gross - item.Discount;
             if (lineTotal < 0) return Problem(statusCode: 400, title: "خصم أكبر من قيمة البند", detail: product.Name);
 
             subtotal += lineTotal;
@@ -136,6 +157,10 @@ public class SalesController(SupermarketDb db, ICurrentUser me) : ControllerBase
             });
         }
 
+        if (req.Discount < 0) return Problem(statusCode: 400, title: "خصم غير صحيح", detail: "الخصم لا يكون سالباً.");
+        if (req.Discount > 0 && subtotal > 0 && req.Discount * 100m / subtotal > DiscountApprovalThresholdPercent && !Can("sales.discount-approve"))
+            return Problem(statusCode: 403, title: "الخصم يحتاج اعتماداً",
+                detail: $"خصم {req.Discount:0.##} على إجمالي {subtotal:0.##} يتجاوز {DiscountApprovalThresholdPercent:0.#}% ويحتاج صلاحية اعتماد الخصم.");
         var total = Math.Round(subtotal - req.Discount, 2);
         if (total < 0) return Problem(statusCode: 400, title: "خصم أكبر من الإجمالي");
         if (method != PaymentMethods.Credit && req.Paid < total)
@@ -143,8 +168,23 @@ public class SalesController(SupermarketDb db, ICurrentUser me) : ControllerBase
         if (method == PaymentMethods.Credit)
         {
             if (req.CustomerId is null) return Problem(statusCode: 400, title: "بيع آجل بلا عميل", detail: "البيع الآجل يحتاج عميلاً مسجلاً.");
+            if (!Can("sales.credit")) return Problem(statusCode: 403, title: "لا تملك صلاحية البيع الآجل");
             var customer = await db.Customers.AsNoTracking().FirstOrDefaultAsync(c => c.Id == req.CustomerId);
             if (customer is null) return Problem(statusCode: 404, title: "عميل غير موجود");
+
+            // BR-C-2: a credit sale needs a customer whose limit is above zero. The customer type with its
+            // AllowCredit flag is not modelled yet, so the limit is the only signal the record carries.
+            if (customer.CreditLimit <= 0)
+                return Problem(statusCode: 409, title: "العميل لا يشتري بالأجل", detail: $"حد الائتمان للعميل «{customer.Name}» صفر.");
+
+            // BR-C-3: a sale that takes the balance over the limit is refused unless a holder of the override
+            // permission approves it. The balance is every completed credit invoice this customer has.
+            var outstanding = await db.Sales.AsNoTracking()
+                .Where(s => s.CustomerId == customer.Id && s.PaymentMethod == PaymentMethods.Credit && s.Status == "Completed")
+                .SumAsync(s => (decimal?)s.Total) ?? 0m;
+            if (outstanding + total > customer.CreditLimit && !Can("customers.credit-override"))
+                return Problem(statusCode: 409, title: "تجاوز حد الائتمان",
+                    detail: $"رصيد «{customer.Name}» {outstanding:0.##} والحد {customer.CreditLimit:0.##}، وهذه الفاتورة {total:0.##}. التحصيل أو اعتماد تجاوز الحد مطلوب.");
         }
 
         var seq = await db.Sales.CountAsync() + 1;

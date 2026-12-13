@@ -71,10 +71,27 @@ public class BackupService(SupermarketDb db, IConfiguration config) : IBackupSer
         }
     }
 
-    public Task<string> VerifyAsync()
+    /// <summary>Re-reads every finished backup and compares it with the SHA-256 recorded when it was written.
+    /// Counting the files is not verification: a truncated or swapped file has to be reported as one.</summary>
+    public async Task<string> VerifyAsync()
     {
-        var files = System.IO.Directory.Exists(Directory) ? System.IO.Directory.GetFiles(Directory, "*.smbak").Length : 0;
-        return Task.FromResult($"{files} backup file(s) in {Directory}");
+        var records = await db.BackupRecords.AsNoTracking()
+            .Where(r => r.Status == "Succeeded" && r.FileName != "" && r.Sha256 != "")
+            .OrderByDescending(r => r.Id).ToListAsync();
+        var verified = 0;
+        var mismatched = new List<string>();
+        var missing = new List<string>();
+        foreach (var record in records)
+        {
+            var path = Path.Combine(Directory, record.FileName);
+            if (!File.Exists(path)) { missing.Add(record.FileName); continue; }
+            var actual = Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(path)));
+            if (!string.Equals(actual, record.Sha256, StringComparison.OrdinalIgnoreCase)) mismatched.Add(record.FileName);
+            else verified++;
+        }
+        return mismatched.Count == 0 && missing.Count == 0
+            ? $"{verified} backup file(s) verified in {Directory}"
+            : $"verified {verified}, mismatched: [{string.Join(", ", mismatched)}], missing: [{string.Join(", ", missing)}]";
     }
 
     private byte[] Key()

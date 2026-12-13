@@ -21,6 +21,10 @@ public class CatalogController(SupermarketDb db, ICurrentUser me) : ControllerBa
     public record CustomerRequest(string Name, string? Phone, decimal CreditLimit);
     public record SupplierProductRequest(int SupplierId, int ProductId, string SupplierItemCode, string? SupplierBarcode, decimal PackSize, decimal? LastPrice);
 
+    /// <summary>Owner and Super Admin hold every permission by role; everyone else needs the key on their token.
+    /// Reading the catalogue needs the matching view key, writing it needs the matching edit key.</summary>
+    private bool Can(string permission) => me.IsSuperAdmin || me.IsOwner || me.Permissions.Contains(permission);
+
     /// <summary>Loads the platform default catalogue into this installation. Idempotent: a second run adds nothing.</summary>
     [HttpPost("catalog/default")]
     public async Task<IActionResult> LoadDefaultCatalogue()
@@ -45,6 +49,7 @@ public class CatalogController(SupermarketDb db, ICurrentUser me) : ControllerBa
     [HttpGet("categories")]
     public async Task<IActionResult> Categories([FromQuery] string? q)
     {
+        if (!Can("products.view")) return Problem(statusCode: 403, title: "لا تملك صلاحية عرض المنتجات");
         var query = db.Categories.AsNoTracking();
         if (!string.IsNullOrWhiteSpace(q))
         {
@@ -57,6 +62,7 @@ public class CatalogController(SupermarketDb db, ICurrentUser me) : ControllerBa
     [HttpPost("categories")]
     public async Task<IActionResult> CreateCategory(CategoryRequest req)
     {
+        if (!Can("products.edit")) return Problem(statusCode: 403, title: "لا تملك صلاحية تعديل المنتجات");
         if (string.IsNullOrWhiteSpace(req.Name)) return Problem(statusCode: 400, title: "الاسم مطلوب");
         var category = new Category { Name = req.Name.Trim(), NameNormalized = ArabicText.Normalize(req.Name), ParentId = req.ParentId, CreatedBy = me.Username };
         db.Categories.Add(category);
@@ -67,6 +73,7 @@ public class CatalogController(SupermarketDb db, ICurrentUser me) : ControllerBa
     [HttpGet("products")]
     public async Task<IActionResult> Products([FromQuery] string? q, [FromQuery] string? price = null, [FromQuery] int page = 1, [FromQuery] int size = 50)
     {
+        if (!Can("products.view")) return Problem(statusCode: 403, title: "لا تملك صلاحية عرض المنتجات");
         size = Math.Clamp(size, 1, 200);
         var query = db.Products.AsNoTracking().Where(p => p.IsActive);
         if (!string.IsNullOrWhiteSpace(q))
@@ -128,6 +135,7 @@ public class CatalogController(SupermarketDb db, ICurrentUser me) : ControllerBa
     [HttpPost("products")]
     public async Task<IActionResult> CreateProduct(ProductRequest req)
     {
+        if (!Can("products.edit")) return Problem(statusCode: 403, title: "لا تملك صلاحية تعديل المنتجات");
         if (string.IsNullOrWhiteSpace(req.Name) || string.IsNullOrWhiteSpace(req.Sku))
             return Problem(statusCode: 400, title: "بيانات ناقصة", detail: "اسم المنتج والرمز مطلوبان.");
         if (await db.Products.AnyAsync(p => p.Sku == req.Sku.Trim()))
@@ -147,6 +155,7 @@ public class CatalogController(SupermarketDb db, ICurrentUser me) : ControllerBa
     [HttpPost("products/{id:int}/barcodes")]
     public async Task<IActionResult> AddBarcode(int id, BarcodeRequest req)
     {
+        if (!Can("products.edit")) return Problem(statusCode: 403, title: "لا تملك صلاحية تعديل المنتجات");
         if (!await db.Products.AnyAsync(p => p.Id == id)) return NotFound();
         if (string.IsNullOrWhiteSpace(req.Value)) return Problem(statusCode: 400, title: "الباركود مطلوب");
         if (await db.ProductBarcodes.AnyAsync(b => b.Value == req.Value.Trim()))
@@ -161,6 +170,7 @@ public class CatalogController(SupermarketDb db, ICurrentUser me) : ControllerBa
     [HttpGet("pos/resolve")]
     public async Task<IActionResult> Resolve([FromQuery] string value)
     {
+        if (!Can("products.view") && !Can("pos.sell")) return Problem(statusCode: 403, title: "لا تملك صلاحية عرض المنتجات");
         if (string.IsNullOrWhiteSpace(value)) return Problem(statusCode: 400, title: "قيمة فارغة");
         var code = value.Trim();
         var hit = await db.ProductBarcodes.AsNoTracking()
@@ -174,6 +184,7 @@ public class CatalogController(SupermarketDb db, ICurrentUser me) : ControllerBa
     [HttpGet("suppliers")]
     public async Task<IActionResult> Suppliers([FromQuery] string? q)
     {
+        if (!Can("suppliers.view")) return Problem(statusCode: 403, title: "لا تملك صلاحية عرض الموردين");
         var query = db.Suppliers.AsNoTracking().Where(s => s.IsActive);
         if (!string.IsNullOrWhiteSpace(q))
         {
@@ -186,6 +197,7 @@ public class CatalogController(SupermarketDb db, ICurrentUser me) : ControllerBa
     [HttpPost("suppliers")]
     public async Task<IActionResult> CreateSupplier(SupplierRequest req)
     {
+        if (!Can("suppliers.edit")) return Problem(statusCode: 403, title: "لا تملك صلاحية تعديل الموردين");
         if (string.IsNullOrWhiteSpace(req.Name)) return Problem(statusCode: 400, title: "اسم المورد مطلوب");
         var supplier = new Supplier { Name = req.Name.Trim(), SearchNameNormalized = ArabicText.Normalize(req.Name), Phone = req.Phone, OverReceiptTolerancePercent = req.OverReceiptTolerancePercent };
         db.Suppliers.Add(supplier);
@@ -196,6 +208,7 @@ public class CatalogController(SupermarketDb db, ICurrentUser me) : ControllerBa
     [HttpPost("supplier-products")]
     public async Task<IActionResult> LinkSupplierProduct(SupplierProductRequest req)
     {
+        if (!Can("suppliers.edit")) return Problem(statusCode: 403, title: "لا تملك صلاحية تعديل الموردين");
         if (!await db.Suppliers.AnyAsync(s => s.Id == req.SupplierId)) return NotFound();
         if (!await db.Products.AnyAsync(p => p.Id == req.ProductId)) return NotFound();
         if (await db.SupplierProducts.AnyAsync(x => x.SupplierId == req.SupplierId && x.SupplierItemCode == req.SupplierItemCode))
@@ -209,6 +222,7 @@ public class CatalogController(SupermarketDb db, ICurrentUser me) : ControllerBa
     [HttpGet("customers")]
     public async Task<IActionResult> Customers([FromQuery] string? q)
     {
+        if (!Can("customers.view")) return Problem(statusCode: 403, title: "لا تملك صلاحية عرض العملاء");
         var query = db.Customers.AsNoTracking().Where(c => c.IsActive);
         if (!string.IsNullOrWhiteSpace(q))
         {
@@ -221,6 +235,7 @@ public class CatalogController(SupermarketDb db, ICurrentUser me) : ControllerBa
     [HttpPost("customers")]
     public async Task<IActionResult> CreateCustomer(CustomerRequest req)
     {
+        if (!Can("customers.edit")) return Problem(statusCode: 403, title: "لا تملك صلاحية تعديل العملاء");
         if (string.IsNullOrWhiteSpace(req.Name)) return Problem(statusCode: 400, title: "اسم العميل مطلوب");
         var customer = new Customer { Name = req.Name.Trim(), SearchNameNormalized = ArabicText.Normalize(req.Name), Phone = req.Phone, CreditLimit = req.CreditLimit };
         db.Customers.Add(customer);

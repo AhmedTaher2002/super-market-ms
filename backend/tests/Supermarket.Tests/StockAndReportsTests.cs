@@ -11,14 +11,14 @@ namespace Supermarket.Tests;
 
 public class StockAndReportsTests
 {
-    private sealed class FakeUser : ICurrentUser
+    private sealed class FakeUser(string role = "Owner") : ICurrentUser
     {
         public int? UserId => 1;
         public string? Username => "owner1";
-        public string? Role => "Owner";
-        public IReadOnlyCollection<string> Permissions => Array.Empty<string>();
-        public bool IsSuperAdmin => false;
-        public bool IsOwner => true;
+        public string? Role => role;
+        public IReadOnlyCollection<string> Permissions => Supermarket.Api.Security.RoleDefaults.For(role);
+        public bool IsSuperAdmin => role == "SuperAdmin";
+        public bool IsOwner => role == "Owner";
     }
 
     private static async Task<(SupermarketDb db, int productId, string barcode)> SeedAsync(SqliteConnection connection, decimal stock, decimal price)
@@ -95,7 +95,7 @@ public class StockAndReportsTests
         Assert.IsType<OkObjectResult>(await sales.Create(new SalesController.SaleRequest(null, PaymentMethods.Card, 30m, 5m,
             new List<SalesController.SaleLineRequest> { new(barcode, null, 3m, null, 0m) })));
 
-        var reports = new ReportsController(db);
+        var reports = new ReportsController(db, new FakeUser());
         var ok = Assert.IsType<OkObjectResult>(await reports.SalesSummary(null, null));
         var value = ok.Value!;
         Assert.Equal(2, (int)value.GetType().GetProperty("count")!.GetValue(value)!);
@@ -116,7 +116,7 @@ public class StockAndReportsTests
         db.Products.Add(other);
         await db.SaveChangesAsync();
 
-        var reports = new ReportsController(db);
+        var reports = new ReportsController(db, new FakeUser());
         var ok = Assert.IsType<OkObjectResult>(await reports.LowStock(5m, 50));
         var value = ok.Value!;
         var low = (System.Collections.IEnumerable)value.GetType().GetProperty("low")!.GetValue(value)!;

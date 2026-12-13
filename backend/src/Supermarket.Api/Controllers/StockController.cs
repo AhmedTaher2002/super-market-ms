@@ -57,6 +57,8 @@ public class StockController(SupermarketDb db, ICurrentUser me) : ControllerBase
     [HttpGet("movements")]
     public async Task<IActionResult> Movements([FromQuery] int? productId, [FromQuery] int take = 100)
     {
+        if (!me.IsSuperAdmin && !me.IsOwner && !me.Permissions.Contains("inventory.view"))
+            return Problem(statusCode: 403, title: "لا تملك صلاحية عرض المخزون");
         var query = db.StockMovements.AsNoTracking();
         if (productId is int id) query = query.Where(m => m.ProductId == id);
         var rows = await query.OrderByDescending(m => m.Id).Take(Math.Clamp(take, 1, 500))
