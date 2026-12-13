@@ -13,7 +13,7 @@ import { Component } from '@angular/core';
       <div class="hero-art" aria-hidden="true">
         <svg viewBox="0 0 440 300" role="presentation" focusable="false">
           <defs>
-            <linearGradient id="hg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3fbf9f" /><stop offset="1" stop-color="#0f5f4e" /></linearGradient>
+            <linearGradient id="hg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3d629b" /><stop offset="1" stop-color="#1e4e8c" /></linearGradient>
             <linearGradient id="hg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f0c76a" /><stop offset="1" stop-color="#c58a1a" /></linearGradient>
           </defs>
           <circle cx="220" cy="150" r="118" fill="#ffffff12" />
@@ -24,7 +24,7 @@ import { Component } from '@angular/core';
             <path d="M-96 -34h192l-22 74a16 16 0 0 1-15 11H-59a16 16 0 0 1-15-11z" fill="#ffffff" fill-opacity=".94" />
             <path d="M-96 -34h192l-6 20H-90z" fill="url(#hg1)" opacity=".9" />
             <path d="M-46 -34c0-30 20-50 46-50s46 20 46 50" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" opacity=".9" />
-            <path d="M-74 4h148M-66 22h132" stroke="#0f5f4e" stroke-width="5" stroke-linecap="round" opacity=".28" />
+            <path d="M-74 4h148M-66 22h132" stroke="#1e4e8c" stroke-width="5" stroke-linecap="round" opacity=".28" />
           </g>
 
           <!-- goods going in -->

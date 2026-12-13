@@ -1,4 +1,4 @@
-import { Injectable, signal } from '@angular/core';
+﻿import { Injectable, signal } from '@angular/core';
 
 export type Theme = 'light' | 'dark';
 export type Mode = 'light' | 'dark' | 'auto';
@@ -46,15 +46,15 @@ export class ThemeService {
     return v === 'light' || v === 'dark' || v === 'auto' ? v : 'auto';
   })());
   readonly theme = signal<Theme>(this.effective());
-  readonly palettes = ['green', 'blue', 'teal', 'indigo', 'burgundy', 'graphite'];
+  readonly palettes = ['house'];
   readonly palette = signal<string>(ThemeService.norm(localStorage.getItem('palette')));
   readonly customColor = signal<string>(
-    /^#[0-9a-f]{6}$/i.test(localStorage.getItem('customColor') || '') ? localStorage.getItem('customColor')!.toLowerCase() : '#0f5f4e',
+    /^#[0-9a-f]{6}$/i.test(localStorage.getItem('customColor') || '') ? localStorage.getItem('customColor')!.toLowerCase() : '#1e4e8c',
   );
 
   private static norm(v: string | null): string {
-    v = v === 'emerald' ? 'green' : v === 'purple' ? 'indigo' : v;
-    return ['green', 'blue', 'teal', 'indigo', 'burgundy', 'graphite', 'custom'].includes(v || '') ? v! : 'green';
+    v = v === 'emerald' || v === 'green' || v === 'blue' || v === 'teal' || v === 'indigo' || v === 'burgundy' || v === 'graphite' ? 'house' : v;
+    return ['house', 'custom'].includes(v || '') ? v! : 'house';
   }
 
   constructor() {

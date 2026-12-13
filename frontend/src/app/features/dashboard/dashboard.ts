@@ -13,11 +13,11 @@ import { AuthService } from '../../core/auth.service';
     </div>
 
     <div class="qa-tiles" style="--cd:5">
-      <a class="qa-tile" style="--c:#0f5f4e" routerLink="/pos"><i class="fa-solid fa-cash-register" aria-hidden="true"></i>نقطة البيع</a>
+      <a class="qa-tile" style="--c:#1e4e8c" routerLink="/pos"><i class="fa-solid fa-cash-register" aria-hidden="true"></i>نقطة البيع</a>
       <a class="qa-tile" style="--c:#c58a1a" routerLink="/purchasing"><i class="fa-solid fa-truck-ramp-box" aria-hidden="true"></i>المشتريات</a>
-      <a class="qa-tile" style="--c:#0f766e" routerLink="/stock"><i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i>المخزون</a>
+      <a class="qa-tile" style="--c:#194073" routerLink="/stock"><i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i>المخزون</a>
       <a class="qa-tile" style="--c:#1e4e8c" routerLink="/catalog/products"><i class="fa-solid fa-barcode" aria-hidden="true"></i>المنتجات</a>
-      <a class="qa-tile" style="--c:#6d28d9" routerLink="/reports"><i class="fa-solid fa-chart-column" aria-hidden="true"></i>التقارير</a>
+      <a class="qa-tile" style="--c:#c58a1a" routerLink="/reports"><i class="fa-solid fa-chart-column" aria-hidden="true"></i>التقارير</a>
     </div>
 
     <h2 class="sec-h">حسابك</h2>
