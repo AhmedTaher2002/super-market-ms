@@ -113,7 +113,9 @@ export class SetupPage {
   readonly error = signal('');
   /** Nothing interactive is shown until the server has answered: an install that is already set up must never paint a form it will refuse. */
   readonly state = signal<SetupState>('checking');
-  readonly mismatch = computed(() => this.confirm.length > 0 && this.confirm !== this.password);
+  // A method, not a computed(): `confirm` and `password` are plain properties, and a computed only recomputes when
+  // a signal it read changes, so the mismatch warning would keep whatever it first saw.
+  mismatch(): boolean { return this.confirm.length > 0 && this.confirm !== this.password; }
 
   constructor() {
     this.check();

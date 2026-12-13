@@ -56,18 +56,18 @@ interface SaleResult { id: number; number: string; subtotal: number; discount: n
 
       <aside class="ds-card totals">
         <div class="row"><span>المجموع</span><span class="num">{{ subtotal() | number: '1.2-2' }}</span></div>
-        <div class="row"><label for="inv">خصم الفاتورة</label><input id="inv" class="num" type="number" step="0.01" [(ngModel)]="invoiceDiscount" name="inv"></div>
+        <div class="row"><label for="inv">خصم الفاتورة</label><input id="inv" class="num" type="number" step="0.01" [ngModel]="invoiceDiscount()" (ngModelChange)="invoiceDiscount.set($event ?? 0)" name="inv"></div>
         <div class="row big"><span>الإجمالي</span><span class="num">{{ total() | number: '1.2-2' }}</span></div>
         <div class="row"><label for="pm">الدفع</label>
-          <select id="pm" [(ngModel)]="paymentMethod" name="pm">
+          <select id="pm" [ngModel]="paymentMethod()" (ngModelChange)="paymentMethod.set($event)" name="pm">
             <option value="Cash">نقدي</option><option value="Card">بطاقة</option><option value="Credit">آجل</option>
           </select>
         </div>
-        @if (paymentMethod !== 'Credit') {
-          <div class="row"><label for="paid">المدفوع</label><input id="paid" class="num" type="number" step="0.01" [(ngModel)]="paid" name="paid"></div>
+        @if (paymentMethod() !== 'Credit') {
+          <div class="row"><label for="paid">المدفوع</label><input id="paid" class="num" type="number" step="0.01" [ngModel]="paid()" (ngModelChange)="paid.set($event ?? 0)" name="paid"></div>
           <div class="row"><span>الباقي</span><span class="num">{{ change() | number: '1.2-2' }}</span></div>
         } @else {
-          <div class="row"><label for="cust">العميل</label><input id="cust" class="num" type="number" [(ngModel)]="customerId" name="cust" placeholder="رقم العميل"></div>
+          <div class="row"><label for="cust">العميل</label><input id="cust" class="num" type="number" [ngModel]="customerId()" (ngModelChange)="customerId.set($event)" name="cust" placeholder="رقم العميل"></div>
         }
         <button class="ds-btn ds-primary wide" type="button" [disabled]="busy() || cart().length === 0 || !canPay()" (click)="checkout()">إتمام البيع</button>
         <button class="ds-btn ds-secondary wide" type="button" (click)="clear()" [disabled]="cart().length === 0">إفراغ السلة</button>
@@ -83,7 +83,13 @@ export class PosPage {
   readonly busy = signal(false);
   readonly last = signal<SaleResult | null>(null);
 
-  barcode = ''; invoiceDiscount = 0; paid = 0; paymentMethod = 'Cash'; customerId: number | null = null;
+  barcode = '';
+  // The money fields are signals, not plain properties. A computed() only recomputes when a signal it read changes,
+  // so a plain `paid` left the checkout button disabled after the cashier typed the amount.
+  readonly invoiceDiscount = signal(0);
+  readonly paid = signal(0);
+  readonly paymentMethod = signal('Cash');
+  readonly customerId = signal<number | null>(null);
 
   readonly warehouses = signal<{ id: number; name: string; isDefault: boolean }[]>([]);
   warehouseId = 0;
@@ -112,9 +118,9 @@ export class PosPage {
   }
 
   readonly subtotal = computed(() => this.cart().reduce((s, l) => s + this.lineTotal(l), 0));
-  readonly total = computed(() => Math.max(0, Math.round((this.subtotal() - Number(this.invoiceDiscount || 0)) * 100) / 100));
-  readonly change = computed(() => Math.max(0, Math.round((Number(this.paid || 0) - this.total()) * 100) / 100));
-  readonly canPay = computed(() => this.paymentMethod === 'Credit' ? this.customerId !== null : Number(this.paid || 0) >= this.total());
+  readonly total = computed(() => Math.max(0, Math.round((this.subtotal() - Number(this.invoiceDiscount() || 0)) * 100) / 100));
+  readonly change = computed(() => Math.max(0, Math.round((Number(this.paid() || 0) - this.total()) * 100) / 100));
+  readonly canPay = computed(() => this.paymentMethod() === 'Credit' ? this.customerId() !== null : Number(this.paid() || 0) >= this.total());
 
   pickTill() { localStorage.setItem('sm.till', String(this.tillId || 0)); }
 
@@ -153,15 +159,15 @@ export class PosPage {
 
   remove(productId: number) { this.cart.set(this.cart().filter((l) => l.productId !== productId)); }
 
-  clear() { this.cart.set([]); this.invoiceDiscount = 0; this.paid = 0; this.customerId = null; }
+  clear() { this.cart.set([]); this.invoiceDiscount.set(0); this.paid.set(0); this.customerId.set(null); }
 
   checkout() {
     this.busy.set(true); this.error.set('');
     const body = {
-      customerId: this.paymentMethod === 'Credit' ? this.customerId : null,
-      paymentMethod: this.paymentMethod,
-      paid: this.paymentMethod === 'Credit' ? 0 : Number(this.paid || 0),
-      discount: Number(this.invoiceDiscount || 0),
+      customerId: this.paymentMethod() === 'Credit' ? this.customerId() : null,
+      paymentMethod: this.paymentMethod(),
+      paid: this.paymentMethod() === 'Credit' ? 0 : Number(this.paid() || 0),
+      discount: Number(this.invoiceDiscount() || 0),
       warehouseId: this.warehouseId || null,
       tillId: this.tillId || null,
       lines: this.cart().map((l) => ({ barcode: null, productId: l.productId, quantity: l.quantity, unitPrice: l.unitPrice, discount: l.discount }))
