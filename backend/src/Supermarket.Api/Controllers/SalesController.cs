@@ -107,7 +107,7 @@ public class SalesController(SupermarketDb db, ICurrentUser me) : ControllerBase
 
             if (!product.IsActive) return Problem(statusCode: 409, title: "منتج موقوف", detail: product.Name);
 
-            var stock = await db.StockOnHands.FirstOrDefaultAsync(s => s.ProductId == product.Id && s.WarehouseId == saleWarehouseId);
+            var stock = await db.StockOnHands.AsNoTracking().FirstOrDefaultAsync(s => s.ProductId == product.Id && s.WarehouseId == saleWarehouseId);
             var available = stock?.Quantity ?? 0m;
             var alreadyInCart = lines.Where(l => l.ProductId == product.Id).Sum(l => l.Quantity);
             if (available - alreadyInCart < item.Quantity)
@@ -187,11 +187,14 @@ public class SalesController(SupermarketDb db, ICurrentUser me) : ControllerBase
                     detail: $"رصيد «{customer.Name}» {outstanding:0.##} والحد {customer.CreditLimit:0.##}، وهذه الفاتورة {total:0.##}. التحصيل أو اعتماد تجاوز الحد مطلوب.");
         }
 
-        var seq = await db.Sales.CountAsync() + 1;
+        // The invoice, its lines and every stock movement it causes are one transaction. A sale that half-posts would
+        // leave the shelf and the receipt disagreeing, and there is no way to repair that afterwards.
+        await using var transaction = await db.Database.BeginTransactionAsync();
+
         var soldAt = DateTimeOffset.UtcNow;
         var sale = new Sale
         {
-            Number = $"S-{soldAt:yyyyMMdd}-{seq:D4}",
+            Number = DocumentNumber.Temporary(),
             SoldAt = soldAt,
             SoldAtUnix = soldAt.ToUnixTimeSeconds(),
             CustomerId = req.CustomerId,
@@ -209,27 +212,35 @@ public class SalesController(SupermarketDb db, ICurrentUser me) : ControllerBase
         };
         db.Sales.Add(sale);
 
+        var movements = new List<StockMovement>();
         foreach (var line in lines)
         {
-            var stock = await db.StockOnHands.FirstOrDefaultAsync(s => s.ProductId == line.ProductId && s.WarehouseId == saleWarehouseId);
-            if (stock is not null)
+            var after = await StockLedger.TryTakeAsync(db, line.ProductId, saleWarehouseId, line.Quantity);
+            if (after is null)
             {
-                stock.Quantity -= line.Quantity;
-                stock.UpdatedAt = DateTimeOffset.UtcNow;
-                db.StockMovements.Add(new StockMovement
-                {
-                    ProductId = line.ProductId,
-                    WarehouseId = saleWarehouseId,
-                    Kind = StockMovementKinds.Sale,
-                    QuantityDelta = -line.Quantity,
-                    QuantityAfter = stock.Quantity,
-                    Reference = sale.Number,
-                    CreatedBy = me.Username
-                });
+                await transaction.RollbackAsync();
+                return Problem(statusCode: 409, title: "رصيد غير كافٍ",
+                    detail: $"الصنف {line.ProductId} لم يعد رصيده يكفي لإتمام البيع، ربما باعه جهاز آخر في اللحظة نفسها.");
             }
+            movements.Add(new StockMovement
+            {
+                ProductId = line.ProductId,
+                WarehouseId = saleWarehouseId,
+                Kind = StockMovementKinds.Sale,
+                QuantityDelta = -line.Quantity,
+                QuantityAfter = after.Value,
+                CreatedBy = me.Username
+            });
         }
+        db.StockMovements.AddRange(movements);
 
         await db.SaveChangesAsync();
+
+        sale.Number = DocumentNumber.For("S", soldAt, sale.Id);
+        foreach (var movement in movements) movement.Reference = sale.Number;
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
+
         return Ok(new { sale.Id, sale.Number, sale.Subtotal, sale.Discount, sale.Total, sale.Paid, sale.Change, sale.PaymentMethod });
     }
 }

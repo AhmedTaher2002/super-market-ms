@@ -61,7 +61,7 @@ public class PurchasingTests
             new List<PurchasingController.ReceiptLine> { new(productId, 10.4m, 7.5m, null) }));
 
         Assert.IsType<OkObjectResult>(result);
-        var stock = await db.StockOnHands.SingleAsync(s => s.ProductId == productId);
+        var stock = await db.StockOnHands.AsNoTracking().SingleAsync(s => s.ProductId == productId);
         Assert.Equal(10.4m, stock.Quantity);
         Assert.Equal(7.5m, stock.LastCost);
         var order = await db.PurchaseOrders.Include(o => o.Lines).SingleAsync(o => o.Id == orderId);
@@ -114,7 +114,7 @@ public class PurchasingTests
         var third = await controller.Receive(new PurchasingController.ReceiptRequest(orderId, supplierId, null,
             new List<PurchasingController.ReceiptLine> { new(productId, 4m, 7m, null) }));
         Assert.IsType<OkObjectResult>(third);
-        var stock = await db.StockOnHands.SingleAsync(s => s.ProductId == productId);
+        var stock = await db.StockOnHands.AsNoTracking().SingleAsync(s => s.ProductId == productId);
         Assert.Equal(10m, stock.Quantity);
         var closed = await db.PurchaseOrders.Include(o => o.Lines).SingleAsync(o => o.Id == orderId);
         Assert.Equal(PurchaseOrderStatus.Received, closed.Status);

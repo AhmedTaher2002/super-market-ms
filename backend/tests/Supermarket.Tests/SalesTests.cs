@@ -51,7 +51,7 @@ public class SalesTests
         var ok = Assert.IsType<OkObjectResult>(result);
         Assert.Equal(25m, ok.Value!.GetType().GetProperty("Total")!.GetValue(ok.Value));
         Assert.Equal(25m, ok.Value.GetType().GetProperty("Change")!.GetValue(ok.Value));
-        var stock = await db.StockOnHands.SingleAsync(s => s.ProductId == productId);
+        var stock = await db.StockOnHands.AsNoTracking().SingleAsync(s => s.ProductId == productId);
         Assert.Equal(8m, stock.Quantity);
         var sale = await db.Sales.Include(s => s.Lines).SingleAsync();
         Assert.StartsWith("S-", sale.Number);
@@ -73,7 +73,7 @@ public class SalesTests
         var problem = Assert.IsType<ObjectResult>(result);
         Assert.Equal(409, problem.StatusCode);
         Assert.False(await db.Sales.AnyAsync());
-        var stock = await db.StockOnHands.SingleAsync(s => s.ProductId == productId);
+        var stock = await db.StockOnHands.AsNoTracking().SingleAsync(s => s.ProductId == productId);
         Assert.Equal(3m, stock.Quantity);
     }
 
@@ -116,6 +116,6 @@ public class SalesTests
         Assert.Equal(404, Assert.IsType<ObjectResult>(unknownBarcode).StatusCode);
 
         Assert.False(await db.Sales.AnyAsync());
-        Assert.Equal(10m, (await db.StockOnHands.SingleAsync(s => s.ProductId == productId)).Quantity);
+        Assert.Equal(10m, (await db.StockOnHands.AsNoTracking().SingleAsync(s => s.ProductId == productId)).Quantity);
     }
 }

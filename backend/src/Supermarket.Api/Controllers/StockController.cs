@@ -27,31 +27,30 @@ public class StockController(SupermarketDb db, ICurrentUser me) : ControllerBase
         if (product is null) return NotFound();
         var warehouseId = req.WarehouseId is int chosen ? chosen : await db.DefaultWarehouseIdAsync();
 
-        var stock = await db.StockOnHands.FirstOrDefaultAsync(s => s.ProductId == req.ProductId && s.WarehouseId == warehouseId);
-        if (stock is null)
-        {
-            stock = new StockOnHand { ProductId = req.ProductId, WarehouseId = warehouseId, Quantity = 0 };
-            db.StockOnHands.Add(stock);
-        }
+        // The balance is read from the database rather than from whatever the context happens to be holding: an
+        // adjustment is worked out against the real shelf, and the write is one conditional statement, so a sale
+        // that lands at the same moment is added to rather than overwritten.
+        var current = await db.StockOnHands.AsNoTracking()
+            .Where(s => s.ProductId == req.ProductId && s.WarehouseId == warehouseId)
+            .Select(s => (decimal?)s.Quantity).FirstOrDefaultAsync() ?? 0m;
 
-        var delta = req.CountedQuantity is decimal counted ? counted - stock.Quantity : req.Delta!.Value;
-        if (stock.Quantity + delta < 0)
-            return Problem(statusCode: 409, title: "تسوية سالبة", detail: $"الرصيد الحالي {stock.Quantity:0.###}، والفرق {delta:0.###}.");
+        var delta = req.CountedQuantity is decimal counted ? counted - current : req.Delta!.Value;
+        if (current + delta < 0)
+            return Problem(statusCode: 409, title: "تسوية سالبة", detail: $"الرصيد الحالي {current:0.###}، والفرق {delta:0.###}.");
 
-        stock.Quantity += delta;
-        stock.UpdatedAt = DateTimeOffset.UtcNow;
+        var after = await StockLedger.AddAsync(db, req.ProductId, warehouseId, delta, null);
         db.StockMovements.Add(new StockMovement
         {
             ProductId = req.ProductId,
             WarehouseId = warehouseId,
             Kind = StockMovementKinds.Adjustment,
             QuantityDelta = delta,
-            QuantityAfter = stock.Quantity,
+            QuantityAfter = after,
             Note = req.Reason,
             CreatedBy = me.Username
         });
         await db.SaveChangesAsync();
-        return Ok(new { productId = req.ProductId, quantity = stock.Quantity, delta });
+        return Ok(new { productId = req.ProductId, quantity = after, delta });
     }
 
     [HttpGet("movements")]

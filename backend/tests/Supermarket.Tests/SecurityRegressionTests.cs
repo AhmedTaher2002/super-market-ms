@@ -271,4 +271,44 @@ public class SecurityRegressionTests
             new FakeEnv("Development"));
         Assert.IsType<NotFoundResult>(await noTokenConfigured.ResetSetup(""));
     }
+
+    [Fact]
+    public async Task The_last_unit_can_only_be_taken_once_whatever_the_caller_read_before()
+    {
+        using var connection = new SqliteConnection("DataSource=:memory:");
+        await connection.OpenAsync();
+        var db = await NewDbAsync(connection, stock: 1m);
+        await using var _ = db;
+        var product = await db.Products.FirstAsync();
+
+        // Two contexts, neither of which has seen the other's take: this is the shape of two tills ringing the last
+        // unit at the same moment. The second one must be refused by the database, not by a check that read first.
+        var other = new SupermarketDb(new DbContextOptionsBuilder<SupermarketDb>().UseSqlite(connection).Options);
+        await using var __ = other;
+
+        Assert.Equal(0m, await StockLedger.TryTakeAsync(db, product.Id, 0, 1m));
+        Assert.Null(await StockLedger.TryTakeAsync(other, product.Id, 0, 1m));
+        Assert.Equal(0m, (await db.StockOnHands.AsNoTracking().SingleAsync()).Quantity);
+    }
+
+    [Fact]
+    public async Task A_document_number_comes_from_the_row_and_cannot_repeat()
+    {
+        using var connection = new SqliteConnection("DataSource=:memory:");
+        await connection.OpenAsync();
+        var db = await NewDbAsync(connection);
+        await using var _ = db;
+
+        var controller = new SalesController(db, new FakeUser("Cashier"));
+        for (var i = 0; i < 3; i++)
+            Assert.IsType<OkObjectResult>(await controller.Create(new SalesController.SaleRequest(null, PaymentMethods.Cash, 20m, 0m,
+                [new SalesController.SaleLineRequest("6221001", null, 1m, null, 0m)])));
+
+        var numbers = await db.Sales.AsNoTracking().OrderBy(s => s.Id).Select(s => s.Number).ToListAsync();
+        Assert.Equal(3, numbers.Distinct().Count());
+        Assert.All(numbers, n => Assert.StartsWith("S-", n));
+        Assert.DoesNotContain(numbers, n => n.StartsWith("tmp-"));
+        var movements = await db.StockMovements.AsNoTracking().ToListAsync();
+        Assert.All(movements, m => Assert.Contains(m.Reference, numbers));
+    }
 }
