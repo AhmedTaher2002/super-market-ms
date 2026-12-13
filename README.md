@@ -33,6 +33,49 @@ made through the first-run setup screen.
 
 The interface is Arabic and right to left; the accounts are the same three whatever the language.
 
+## Screenshots
+
+Every screen below is a real run of the dashboard against the seeded development database, in Arabic
+and right to left, at 1440 wide.
+
+| Sign in | Dashboard |
+| --- | --- |
+| ![sign in](docs/screenshots/01-sign-in.png) | ![dashboard](docs/screenshots/02-dashboard.png) |
+
+| Point of sale | Products |
+| --- | --- |
+| ![pos](docs/screenshots/03-pos.png) | ![products](docs/screenshots/04-products.png) |
+
+| Categories | Suppliers |
+| --- | --- |
+| ![categories](docs/screenshots/05-categories.png) | ![suppliers](docs/screenshots/06-suppliers.png) |
+
+| Customers | Stock balances and movement |
+| --- | --- |
+| ![customers](docs/screenshots/07-customers.png) | ![stock](docs/screenshots/08-stock.png) |
+
+| Warehouse transfers | Warehouses |
+| --- | --- |
+| ![transfers](docs/screenshots/09-transfers.png) | ![warehouses](docs/screenshots/10-warehouses.png) |
+
+| Cashier shifts | Purchasing |
+| --- | --- |
+| ![shifts](docs/screenshots/11-shifts.png) | ![purchasing](docs/screenshots/12-purchasing.png) |
+
+| Reports | Users and permissions |
+| --- | --- |
+| ![reports](docs/screenshots/13-reports.png) | ![users](docs/screenshots/14-users.png) |
+
+| Settings | My account |
+| --- | --- |
+| ![settings](docs/screenshots/15-settings.png) | ![account](docs/screenshots/16-account.png) |
+
+**Mobile 390px and tablet 834px:**
+
+| Dashboard on a phone | Point of sale on a phone | Dashboard on a tablet |
+| --- | --- | --- |
+| ![mobile dashboard](docs/screenshots/17-mobile-dashboard-390.png) | ![mobile pos](docs/screenshots/18-mobile-pos-390.png) | ![tablet dashboard](docs/screenshots/19-tablet-dashboard-834.png) |
+
 ## Stack
 
 - Backend: ASP.NET Core (.NET 10 LTS), EF Core, SQL Server (SQLite for tests), Clean Architecture with four projects.
