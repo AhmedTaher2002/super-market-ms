@@ -107,11 +107,13 @@ public class TransfersController(SupermarketDb db, ICurrentUser me) : Controller
                     detail: $"{name}: المتاح {available:0.###}، المطلوب {line.Quantity:0.###}.");
         }
 
-        var seq = await db.StockTransfers.CountAsync() + 1;
+        // Both ends of every line move in one transaction: a transfer that half-posts would take stock out of one
+        // warehouse and never put it in the other.
+        await using var transaction = await db.Database.BeginTransactionAsync();
         var at = DateTimeOffset.UtcNow;
         var transfer = new StockTransfer
         {
-            Number = $"T-{at:yyyyMMdd}-{seq:D4}",
+            Number = DocumentNumber.Temporary(),
             FromWarehouseId = from.Id,
             ToWarehouseId = to.Id,
             Note = string.IsNullOrWhiteSpace(req.Note) ? null : req.Note.Trim(),
@@ -121,35 +123,41 @@ public class TransfersController(SupermarketDb db, ICurrentUser me) : Controller
         };
         db.StockTransfers.Add(transfer);
 
+        var movements = new List<StockMovement>();
         foreach (var line in wanted)
         {
-            var source = await db.StockOnHands.FirstAsync(s => s.ProductId == line.ProductId && s.WarehouseId == from.Id);
-            source.Quantity -= line.Quantity;
-            source.UpdatedAt = at;
-            db.StockMovements.Add(new StockMovement
+            var sourceAfter = await StockLedger.TryTakeAsync(db, line.ProductId, from.Id, line.Quantity);
+            if (sourceAfter is null)
+            {
+                await transaction.RollbackAsync();
+                return Problem(statusCode: 409, title: "رصيد غير كافٍ في المستودع المصدر",
+                    detail: $"الصنف {line.ProductId} لم يعد رصيده يكفي، ربما نقله جهاز آخر في اللحظة نفسها.");
+            }
+            var lastCost = await db.StockOnHands.AsNoTracking()
+                .Where(s => s.ProductId == line.ProductId && s.WarehouseId == from.Id)
+                .Select(s => (decimal?)s.LastCost).FirstOrDefaultAsync();
+            movements.Add(new StockMovement
             {
                 ProductId = line.ProductId, WarehouseId = from.Id, Kind = StockMovementKinds.TransferOut,
-                QuantityDelta = -line.Quantity, QuantityAfter = source.Quantity,
-                Reference = transfer.Number, Note = to.Name, CreatedBy = me.Username
+                QuantityDelta = -line.Quantity, QuantityAfter = sourceAfter.Value,
+                Note = to.Name, CreatedBy = me.Username
             });
 
-            var target = await db.StockOnHands.FirstOrDefaultAsync(s => s.ProductId == line.ProductId && s.WarehouseId == to.Id);
-            if (target is null)
-            {
-                target = new StockOnHand { ProductId = line.ProductId, WarehouseId = to.Id, Quantity = 0, LastCost = source.LastCost };
-                db.StockOnHands.Add(target);
-            }
-            target.Quantity += line.Quantity;
-            target.UpdatedAt = at;
-            db.StockMovements.Add(new StockMovement
+            var targetAfter = await StockLedger.AddAsync(db, line.ProductId, to.Id, line.Quantity, lastCost);
+            movements.Add(new StockMovement
             {
                 ProductId = line.ProductId, WarehouseId = to.Id, Kind = StockMovementKinds.TransferIn,
-                QuantityDelta = line.Quantity, QuantityAfter = target.Quantity,
-                Reference = transfer.Number, Note = from.Name, CreatedBy = me.Username
+                QuantityDelta = line.Quantity, QuantityAfter = targetAfter,
+                Note = from.Name, CreatedBy = me.Username
             });
         }
+        db.StockMovements.AddRange(movements);
 
         await db.SaveChangesAsync();
+        transfer.Number = DocumentNumber.For("T", at, transfer.Id);
+        foreach (var movement in movements) movement.Reference = transfer.Number;
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
         return Ok(new { transfer.Id, transfer.Number, transfer.FromWarehouseId, transfer.ToWarehouseId, lines = wanted.Count });
     }
 }

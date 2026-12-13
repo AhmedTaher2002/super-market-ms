@@ -61,10 +61,11 @@ public class PurchasingController(SupermarketDb db, ICurrentUser me) : Controlle
                 return Problem(statusCode: 400, title: "منتج غير موجود", detail: $"المنتج {line.ProductId} غير موجود.");
         }
 
-        var seq = await db.PurchaseOrders.CountAsync() + 1;
+        var orderedAt = DateTimeOffset.UtcNow;
         var order = new PurchaseOrder
         {
-            Number = $"PO-{DateTime.UtcNow:yyyyMMdd}-{seq:D4}",
+            Number = DocumentNumber.Temporary(),
+            OrderedAt = orderedAt,
             SupplierId = req.SupplierId,
             Status = PurchaseOrderStatus.Ordered,
             Notes = req.Notes,
@@ -72,6 +73,8 @@ public class PurchasingController(SupermarketDb db, ICurrentUser me) : Controlle
             Lines = req.Lines.Select(l => new PurchaseOrderLine { ProductId = l.ProductId, Quantity = l.Quantity, UnitCost = l.UnitCost }).ToList()
         };
         db.PurchaseOrders.Add(order);
+        await db.SaveChangesAsync();
+        order.Number = DocumentNumber.For("PO", orderedAt, order.Id);
         await db.SaveChangesAsync();
         return Ok(new { order.Id, order.Number, order.Status });
     }
@@ -136,10 +139,12 @@ public class PurchasingController(SupermarketDb db, ICurrentUser me) : Controlle
             }
         }
 
-        var seq = await db.GoodsReceipts.CountAsync() + 1;
+        // The receipt, the order's received quantities and every stock movement it causes are one transaction.
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        var receivedAt = DateTimeOffset.UtcNow;
         var receipt = new GoodsReceipt
         {
-            Number = $"GR-{DateTime.UtcNow:yyyyMMdd}-{seq:D4}",
+            Number = DocumentNumber.Temporary(),
             PurchaseOrderId = req.PurchaseOrderId,
             SupplierId = req.SupplierId,
             ReceivedBy = me.Username,
@@ -150,38 +155,30 @@ public class PurchasingController(SupermarketDb db, ICurrentUser me) : Controlle
 
         var receiptWarehouseId = req.WarehouseId is int chosenWarehouse ? chosenWarehouse : await db.DefaultWarehouseIdAsync();
 
+        var movements = new List<StockMovement>();
         foreach (var line in req.Lines)
         {
             var poLine = order?.Lines.FirstOrDefault(l => l.ProductId == line.ProductId);
             if (poLine is not null) poLine.ReceivedQuantity += line.Quantity;
 
-            var stock = await db.StockOnHands.FirstOrDefaultAsync(s => s.ProductId == line.ProductId && s.WarehouseId == receiptWarehouseId);
-            if (stock is null)
-            {
-                stock = new StockOnHand { ProductId = line.ProductId, WarehouseId = receiptWarehouseId, Quantity = line.Quantity, LastCost = line.UnitCost };
-                db.StockOnHands.Add(stock);
-            }
-            else
-            {
-                stock.Quantity += line.Quantity;
-                if (line.UnitCost > 0) stock.LastCost = line.UnitCost;
-                stock.UpdatedAt = DateTimeOffset.UtcNow;
-            }
-
-            db.StockMovements.Add(new StockMovement
+            // One conditional statement adds the quantity, so two receipts that arrive together cannot overwrite
+            // each other's total.
+            var after = await StockLedger.AddAsync(db, line.ProductId, receiptWarehouseId, line.Quantity,
+                line.UnitCost > 0 ? line.UnitCost : null);
+            movements.Add(new StockMovement
             {
                 ProductId = line.ProductId,
                 WarehouseId = receiptWarehouseId,
                 Kind = StockMovementKinds.Receipt,
                 QuantityDelta = line.Quantity,
-                QuantityAfter = stock.Quantity,
-                Reference = receipt.Number,
+                QuantityAfter = after,
                 CreatedBy = me.Username
             });
 
             var product = await db.Products.FirstOrDefaultAsync(p => p.Id == line.ProductId);
             if (product is not null && line.UnitCost > 0) product.Cost = line.UnitCost;
         }
+        db.StockMovements.AddRange(movements);
 
         if (order is not null)
         {
@@ -191,6 +188,10 @@ public class PurchasingController(SupermarketDb db, ICurrentUser me) : Controlle
         }
 
         await db.SaveChangesAsync();
+        receipt.Number = DocumentNumber.For("GR", receivedAt, receipt.Id);
+        foreach (var movement in movements) movement.Reference = receipt.Number;
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
         return Ok(new { receipt.Id, receipt.Number, orderStatus = order?.Status });
     }
 

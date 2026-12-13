@@ -78,7 +78,7 @@ public class StockAndReportsTests
         Assert.Equal(409, Assert.IsType<ObjectResult>(negative).StatusCode);
 
         Assert.False(await db.StockMovements.AnyAsync());
-        Assert.Equal(4m, (await db.StockOnHands.SingleAsync()).Quantity);
+        Assert.Equal(4m, (await db.StockOnHands.AsNoTracking().SingleAsync()).Quantity);
     }
 
     [Fact]
