@@ -143,6 +143,16 @@ using (var scope = app.Services.CreateScope())
     {
         var hasher = scope.ServiceProvider.GetRequiredService<Supermarket.Application.Abstractions.IPasswordHasher>();
         await DemoUsers.EnsureAsync(db, hasher);
+
+        // A week of trading for a development database, so the screenshots and anyone opening the app see a shop
+        // that looks lived in. Development only, and it leaves a database that has already sold something alone.
+        if (cfg.GetValue("Seed:DemoSales", false))
+        {
+            var seeded = await DemoSales.EnsureAsync(db);
+            if (seeded.Invoices > 0)
+                app.Logger.LogInformation("Demo trading seeded: {Invoices} invoices, {Lines} lines, {Revenue} revenue, {Credit} on credit.",
+                    seeded.Invoices, seeded.Lines, seeded.Revenue, seeded.CreditInvoices);
+        }
     }
 }
 

@@ -33,6 +33,13 @@ made through the first-run setup screen.
 
 The interface is Arabic and right to left; the accounts are the same three whatever the language.
 
+## Demo trading
+
+A development database also gets a week of trading, so the screenshots and the dashboard show a shop that looks lived
+in rather than an empty one: goods arrive from a supplier, stock moves, and about ninety invoices are rung across the
+week in cash, card and credit, with four customers buying on account. It runs on the development path only, behind
+`Seed:DemoSales`, and it leaves a database that has already sold something alone.
+
 ## Screenshots
 
 Every screen below is a real run of the dashboard against the seeded development database, in Arabic
@@ -45,6 +52,10 @@ and right to left, at 1440 wide.
 | Point of sale | Products |
 | --- | --- |
 | ![pos](docs/screenshots/03-pos.png) | ![products](docs/screenshots/04-products.png) |
+
+| The receipt the till prints | |
+| --- | --- |
+| ![receipt](docs/screenshots/20-pos-receipt.png) | |
 
 | Categories | Suppliers |
 | --- | --- |
