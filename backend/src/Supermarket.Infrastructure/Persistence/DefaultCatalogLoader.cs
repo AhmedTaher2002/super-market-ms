@@ -10,8 +10,10 @@ namespace Supermarket.Infrastructure.Persistence;
 /// The platform default catalogue: the Egyptian everyday grocery, household and personal-care
 /// items every new installation starts with. It runs once, while setup creates the first account,
 /// and never touches an installation that already has products.
-/// Barcodes come from Open Food Facts (ODbL) and Egyptian retailer listings; prices are deliberately
-/// left at zero because no real price can be sourced for a default catalogue.
+/// Barcodes come from Open Food Facts (ODbL) and Egyptian retailer listings. Prices are demo values:
+/// no real shelf price can be sourced for a default catalogue, so each item gets a plausible Egyptian
+/// pound cost inside its category's band, with a sell price above it. They are deterministic, so the
+/// same catalogue always prices the same way, and a shop that loads it gets a till it can actually use.
 /// </summary>
 public static class DefaultCatalogLoader
 {
@@ -47,6 +49,53 @@ public static class DefaultCatalogLoader
     }
 
     public readonly record struct Result(int Categories, int Added, int Skipped, int Barcodes);
+
+    /// <summary>Plausible Egyptian pound cost range per category: everyday groceries, not shelf-edge truth.</summary>
+    private static readonly Dictionary<string, (decimal Min, decimal Max)> CostBands = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["dairy"] = (8m, 45m),
+        ["beverages"] = (5m, 40m),
+        ["snacks"] = (4m, 30m),
+        ["canned"] = (8m, 40m),
+        ["dry"] = (10m, 80m),
+        ["personal"] = (15m, 120m),
+        ["cleaning"] = (15m, 90m),
+        ["bakery"] = (5m, 25m),
+        ["frozen"] = (20m, 90m),
+        ["paper"] = (12m, 70m),
+        ["baby"] = (30m, 200m),
+        ["other"] = (5m, 120m)
+    };
+
+    /// <summary>Stable 0..1 from the SKU, so the same product is always priced the same.</summary>
+    private static decimal Fraction(string sku, int salt)
+    {
+        unchecked
+        {
+            uint hash = 2166136261;
+            foreach (var ch in sku)
+            {
+                hash ^= ch;
+                hash *= 16777619;
+            }
+            hash ^= (uint)salt * 2654435761u;
+            hash *= 16777619;
+            return (hash % 10000) / 10000m;
+        }
+    }
+
+    /// <summary>Cost inside the category band, sell price 22-42% above it, both rounded to 25 piastres.</summary>
+    private static (decimal Cost, decimal Sell) PriceFor(ProductRow row)
+    {
+        var band = CostBands.TryGetValue(row.Category ?? "", out var b) ? b : CostBands["other"];
+        var cost = band.Min + Fraction(row.Sku, 1) * (band.Max - band.Min);
+        cost = Math.Round(cost * 4m, MidpointRounding.AwayFromZero) / 4m;
+        if (cost <= 0m) cost = band.Min;
+        var sell = cost * (1.22m + Fraction(row.Sku, 7) * 0.20m);
+        sell = Math.Round(sell * 4m, MidpointRounding.AwayFromZero) / 4m;
+        if (sell <= cost) sell = cost + 1m;
+        return (cost, sell);
+    }
 
     public static async Task<Result> LoadAsync(
         SupermarketDb db, string createdBy = "setup", CancellationToken ct = default)
@@ -91,6 +140,7 @@ public static class DefaultCatalogLoader
             if (knownSkus.Contains(row.Sku) || knownBarcodes.Contains(row.Barcode.Trim())) { skipped++; continue; }
             knownSkus.Add(row.Sku);
             knownBarcodes.Add(row.Barcode.Trim());
+            var (cost, sell) = PriceFor(row);
             var product = new Product
             {
                 Sku = row.Sku,
@@ -98,8 +148,8 @@ public static class DefaultCatalogLoader
                 SearchNameNormalized = ArabicText.Normalize(name),
                 CategoryId = categoryIds.TryGetValue(row.Category, out var id) ? id : null,
                 Unit = string.IsNullOrWhiteSpace(row.Unit) ? "piece" : row.Unit,
-                BasePrice = 0m,
-                Cost = 0m,
+                BasePrice = sell,
+                Cost = cost,
                 IsWeighed = false,
                 IsActive = true,
                 CreatedBy = createdBy
