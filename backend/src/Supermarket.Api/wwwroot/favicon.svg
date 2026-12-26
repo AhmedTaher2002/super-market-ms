@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Supermarket MS">
+  <path d="M112 0H400A112 112 0 0 1 512 112V400L400 512H112A112 112 0 0 1 0 400V112A112 112 0 0 1 112 0Z" fill="#15803D"/>
+  <path d="M186 250a70 70 0 0 1 140 0" fill="none" stroke="#FFFFFF" stroke-width="36" stroke-linecap="round"/>
+  <path d="M128 250h256l-38 146a22 22 0 0 1-21 16H187a22 22 0 0 1-21-16z" fill="#FFFFFF"/>
+  <rect x="110" y="232" width="292" height="34" rx="17" fill="#FFFFFF"/>
+</svg>
