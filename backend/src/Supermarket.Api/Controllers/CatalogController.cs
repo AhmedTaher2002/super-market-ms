@@ -166,6 +166,10 @@ public class CatalogController(SupermarketDb db, ICurrentUser me) : ControllerBa
         return Ok(new { barcode.Id, barcode.Value });
     }
 
+    /// <summary>A scan resolves on the barcode first. A catalogue imported without barcodes (or a label the scanner
+    /// cannot read) falls back to the SKU, so the till is never dead because a product was never labelled.</summary>
+    public record PosHit(string kind, string Value, string Unit, decimal QuantityInUnit, int productId, string Sku, string Name, decimal price, bool IsWeighed);
+
     /// <summary>One scan, one round trip. A prefix table for scale labels comes with the POS slice; today this is the unique seek.</summary>
     [HttpGet("pos/resolve")]
     public async Task<IActionResult> Resolve([FromQuery] string value)
@@ -176,8 +180,15 @@ public class CatalogController(SupermarketDb db, ICurrentUser me) : ControllerBa
         var hit = await db.ProductBarcodes.AsNoTracking()
             .Join(db.Products.AsNoTracking(), b => b.ProductId, p => p.Id, (b, p) => new { b, p })
             .Where(x => x.b.Value == code && x.p.IsActive)
-            .Select(x => new { kind = "barcode", x.b.Value, x.b.Unit, x.b.QuantityInUnit, productId = x.p.Id, x.p.Sku, x.p.Name, price = x.p.BasePrice, x.p.IsWeighed })
+            .Select(x => new PosHit("barcode", x.b.Value, x.b.Unit, x.b.QuantityInUnit, x.p.Id, x.p.Sku, x.p.Name, x.p.BasePrice, x.p.IsWeighed))
             .FirstOrDefaultAsync();
+        if (hit is null)
+        {
+            hit = await db.Products.AsNoTracking()
+                .Where(p => p.IsActive && p.Sku == code)
+                .Select(p => new PosHit("sku", p.Sku, "piece", 1m, p.Id, p.Sku, p.Name, p.BasePrice, p.IsWeighed))
+                .FirstOrDefaultAsync();
+        }
         return hit is null ? NotFound(new { code = "barcode_not_found", value = code }) : Ok(hit);
     }
 
