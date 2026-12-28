@@ -20,7 +20,7 @@ interface SaleResult { id: number; number: string; subtotal: number; discount: n
             @for (w of warehouses(); track w.id) { <option [ngValue]="w.id">{{ w.name }}</option> }
           </select>
           <select id="till" [(ngModel)]="tillId" name="till" aria-label="الخزنة" (ngModelChange)="pickTill()">
-            <option [ngValue]="0">بدون خزنة</option>
+            @if (!openTillId()) { <option [ngValue]="0">بدون خزنة</option> }
             @for (t of tills(); track t.id) { <option [ngValue]="t.id">{{ t.name }}</option> }
           </select>
         </div>
@@ -94,6 +94,8 @@ export class PosPage {
   readonly warehouses = signal<{ id: number; name: string; isDefault: boolean }[]>([]);
   warehouseId = 0;
   readonly tills = signal<{ id: number; name: string; openShift: { id: number } | null }[]>([]);
+  /** The drawer that has a shift open right now, if any. While one is open the POS cannot sell without a till. */
+  readonly openTillId = computed(() => this.tills().find((t) => t.openShift)?.id ?? 0);
   tillId = 0;
 
   constructor() {
@@ -102,7 +104,15 @@ export class PosPage {
       next: (d) => {
         this.tills.set(d);
         const saved = Number(localStorage.getItem('sm.till') || 0);
-        if (saved && d.some((t) => t.id === saved)) this.tillId = saved;
+        // A till with an open shift is the drawer this sale belongs in, so it wins over the device's memory.
+        // Only when no shift is open anywhere does the cashier fall back to the remembered till or none.
+        const open = d.find((t) => t.openShift);
+        if (open) {
+          this.tillId = open.id;
+          localStorage.setItem('sm.till', String(open.id));
+        } else if (saved && d.some((t) => t.id === saved)) {
+          this.tillId = saved;
+        }
       },
       error: () => this.tills.set([])
     });
