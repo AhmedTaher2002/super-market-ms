@@ -689,3 +689,7 @@ h2{font-size:1.05rem;margin:24px 0 10px}
 @media (max-width: 640px) {
   .shift-actions .ds-btn { flex: 1 1 100%; }
 }
+
+/* licence tiles: the label sits above its number */
+.body .tile>.label{display:block}
+.body .tile>.label+strong{display:block;font-size:1.9rem;font-weight:800}
