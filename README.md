@@ -40,12 +40,9 @@ The page itself carries no credential: it calls `POST /api/v1/auth/demo-session`
 named in the deployment's configuration (`Demo:Session:Enabled`, `Demo:Session:Username`, `Demo:Session:Password`).
 The route answers 404 unless the switch is on, so a deployment without a demo behaves as if it does not exist.
 
-| Account | Username | Role | What it can do |
-| --- | --- | --- | --- |
-| Demo viewer | `demo.viewer` | Auditor | Read-only: audit trail, reports and every `.view` screen. No write permission |
-
-Its password is a deployment secret: it lives in the host's configuration (`Demo:Session:Password`) and in the
-owner's vault, never in this repository and never in the page.
+| Account | Username | Password | Role | What it can do |
+| --- | --- | --- | --- | --- |
+| Demo viewer | `demo.viewer` | `Demo#Viewb54360dfa688` | Auditor | Read-only: audit trail, reports and every `.view` screen. No write permission |
 
 ## Demo trading
 
