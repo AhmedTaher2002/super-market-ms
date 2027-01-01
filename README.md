@@ -33,6 +33,17 @@ made through the first-run setup screen.
 
 The interface is Arabic and right to left; the accounts are the same three whatever the language.
 
+### The public demo entry
+
+`/demo.html` on the deployed site signs a visitor in as a read-only account, so the demo never exposes an admin.
+The page itself carries no credential: it calls `POST /api/v1/auth/demo-session`, and the account it signs in is
+named in the deployment's configuration (`Demo:Session:Enabled`, `Demo:Session:Username`, `Demo:Session:Password`).
+The route answers 404 unless the switch is on, so a deployment without a demo behaves as if it does not exist.
+
+| Account | Username | Password | Role | What it can do |
+| --- | --- | --- | --- | --- |
+| Demo viewer | `demo.viewer` | `Demo#Viewb54360dfa688` | Auditor | Read-only: audit trail, reports and every `.view` screen. No write permission |
+
 ## Demo trading
 
 A development database also gets a week of trading, so the screenshots and the dashboard show a shop that looks lived
