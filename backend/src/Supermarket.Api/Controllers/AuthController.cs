@@ -108,6 +108,34 @@ public class AuthController(SupermarketDb db, IPasswordHasher hasher, ITokenIssu
         return Ok(await SessionAsync(user));
     }
 
+    /// <summary>The public demo entry signs in here: the account and its password live in the
+    /// deployment's configuration (Demo:Session), so the page that calls this carries no credential.
+    /// Answers 404 while the switch is off, so a deployment without a demo behaves as if it does not exist.</summary>
+    [HttpPost("demo-session")]
+    [AllowAnonymous]
+    [EnableRateLimiting("auth")]
+    public async Task<IActionResult> DemoSession()
+    {
+        if (!string.Equals(cfg["Demo:Session:Enabled"], "true", StringComparison.OrdinalIgnoreCase))
+            return NotFound();
+        var username = cfg["Demo:Session:Username"];
+        var password = cfg["Demo:Session:Password"];
+        if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
+            return NotFound();
+
+        var key = username.Trim().ToLowerInvariant();
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Username.ToLower() == key || (u.Email != null && u.Email.ToLower() == key));
+        if (user is null || !user.IsActive || !hasher.Verify(password, user.PasswordHash, user.PasswordSalt, user.Iterations))
+        {
+            log.LogWarning("Demo session refused: the configured demo account could not sign in.");
+            return Problem(statusCode: 503, title: "Demo session is unavailable.");
+        }
+
+        user.LastLoginAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync();
+        return Ok(await SessionAsync(user));
+    }
+
     [HttpPost("refresh")]
     [AllowAnonymous]
     [EnableRateLimiting("auth")]
